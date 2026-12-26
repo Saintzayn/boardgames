@@ -14,5 +14,12 @@ void main() {
     expect(find.text('Chess'), findsOneWidget);
     expect(find.text('Turkish Draughts'), findsOneWidget);
     expect(find.text('Colony'), findsOneWidget);
+
+    await tester.tap(find.text('TR'));
+    await tester.pumpAndSettle();
+    expect(find.text('Satranç'), findsOneWidget);
+    await tester.tap(find.text('EN'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chess'), findsOneWidget);
   });
 }

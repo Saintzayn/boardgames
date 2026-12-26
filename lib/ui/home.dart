@@ -10,64 +10,68 @@ import 'theme.dart';
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
 
+  // Listens to the settings itself, so switching language redraws it at once.
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, box) {
-          final wide = box.maxWidth >= 820;
-          final lids = [for (final id in gameCatalog.keys) _Lid(id, tall: wide)];
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1180),
-              child: ListView(
-                padding: EdgeInsets.fromLTRB(wide ? 40 : 18, wide ? 36 : 14, wide ? 40 : 18, 24),
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text('Boardgames', style: kDisplay.copyWith(fontSize: wide ? 56 : 38)),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: app,
+    builder: (context, _) => Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final wide = box.maxWidth >= 820;
+            final lids = [for (final id in gameCatalog.keys) _Lid(id, tall: wide)];
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1180),
+                child: ListView(
+                  padding: EdgeInsets.fromLTRB(wide ? 40 : 18, wide ? 36 : 14, wide ? 40 : 18, 24),
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text('Boardgames', style: kDisplay.copyWith(fontSize: wide ? 56 : 38)),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => app.update(turkish: !app.turkish),
+                          child: Text(app.turkish ? 'EN' : 'TR'),
+                        ),
+                        IconButton(
+                          tooltip: tx('Ayarlar', 'Settings'),
+                          onPressed: () => showPanel<void>(context, (_) => const _Settings()),
+                          icon: const Icon(Icons.settings),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: wide ? 28 : 12),
+                    if (wide)
+                      SizedBox(
+                        height: (box.maxHeight - 260).clamp(300.0, 560.0),
+                        child: Row(spacing: 18, children: [for (final l in lids) Expanded(child: l)]),
+                      )
+                    else
+                      ...lids.expand((l) => [SizedBox(height: 148, child: l), const SizedBox(height: 12)]),
+                    SizedBox(height: wide ? 28 : 6),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: wide ? 300 : double.infinity,
+                        child: FilledButton.icon(
+                          onPressed: () => showPanel<void>(context, (_) => const _JoinPanel()),
+                          icon: const Icon(Icons.login),
+                          label: Text(tx('Odaya katıl', 'Join a room')),
                         ),
                       ),
-                      TextButton(
-                        onPressed: () => app.update(turkish: !app.turkish),
-                        child: Text(app.turkish ? 'EN' : 'TR'),
-                      ),
-                      IconButton(
-                        tooltip: tx('Ayarlar', 'Settings'),
-                        onPressed: () => showPanel<void>(context, (_) => const _Settings()),
-                        icon: const Icon(Icons.settings),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: wide ? 28 : 12),
-                  if (wide)
-                    SizedBox(
-                      height: (box.maxHeight - 260).clamp(300.0, 560.0),
-                      child: Row(spacing: 18, children: [for (final l in lids) Expanded(child: l)]),
-                    )
-                  else
-                    ...lids.expand((l) => [SizedBox(height: 148, child: l), const SizedBox(height: 12)]),
-                  SizedBox(height: wide ? 28 : 6),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: SizedBox(
-                      width: wide ? 300 : double.infinity,
-                      child: FilledButton.icon(
-                        onPressed: () => showPanel<void>(context, (_) => const _JoinPanel()),
-                        icon: const Icon(Icons.login),
-                        label: Text(tx('Odaya katıl', 'Join a room')),
-                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-          );
-        },
+            );
+          },
+        ),
       ),
     ),
   );

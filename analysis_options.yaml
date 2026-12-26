@@ -3,5 +3,9 @@ analyzer:
     # Newer Flutter versions suggest a separate material package; the import
     # used here works in all of them.
     deprecated_member_use: ignore
+  exclude:
+    - build/**
+    - android/**
+    - windows/**
   language:
     strict-casts: true

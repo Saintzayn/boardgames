@@ -315,7 +315,13 @@ void drawChessPiece(Canvas c, int piece, Offset o, double size) {
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    t.paint(c, o - Offset(t.width / 2, t.height / 2 - size * .09));
+    // Centre the drawn shape itself (it spans about 0 to .74 em above the
+    // baseline); line boxes differ between platforms.
+    final baseline = o.dy + size * .8 * .37;
+    t.paint(
+      c,
+      Offset(o.dx - t.width / 2, baseline - t.computeDistanceToActualBaseline(TextBaseline.alphabetic)),
+    );
   }
 }
 
