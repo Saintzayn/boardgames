@@ -154,12 +154,14 @@ class OnlineSession extends GameSession {
     } on GameError {
       close();
       rethrow;
-    } catch (_) {
+    } catch (e) {
       close();
+      final why = '$e'.replaceAll('\n', ' ');
+      final detail = why.length > 160 ? why.substring(0, 160) : why;
       throw lanCode == null
-          ? const GameError(
-              'İnternet sunucusuna ulaşılamadı. Biraz sonra tekrar dene.',
-              'Could not reach the online server. Try again in a moment.',
+          ? GameError(
+              'İnternet sunucusuna ulaşılamadı. Biraz sonra tekrar dene.\nAyrıntı: $detail',
+              'Could not reach the online server. Try again in a moment.\nDetails: $detail',
             )
           : const GameError(
               'Bağlanılamadı. Kodu ve aynı Wi-Fi ağında olduğunuzu kontrol edin.',
@@ -176,8 +178,9 @@ class OnlineSession extends GameSession {
     while (true) {
       try {
         return await _connect();
-      } catch (_) {
-        if (DateTime.now().isAfter(deadline)) rethrow;
+      } catch (e) {
+        // Waiting does not help against a certificate that is not trusted.
+        if (DateTime.now().isAfter(deadline) || '$e'.contains('CERTIFICATE')) rethrow;
         await Future<void>.delayed(const Duration(seconds: 2));
       }
     }

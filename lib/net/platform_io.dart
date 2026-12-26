@@ -5,6 +5,7 @@ import 'dart:io';
 import '../engine/game.dart';
 import 'lan_code.dart';
 import 'server.dart';
+import 'web_roots.dart';
 
 const bool canHost = true;
 
@@ -22,7 +23,7 @@ class Link {
   final WebSocket _ws;
 
   static Future<Link> open(String url, void Function(String) onText, void Function() onClosed) async {
-    final client = HttpClient()..connectionTimeout = const Duration(seconds: 5);
+    final client = HttpClient(context: _webContext)..connectionTimeout = const Duration(seconds: 5);
     final ws = await WebSocket.connect(url, customClient: client).timeout(const Duration(seconds: 6));
     return Link._(ws, onText, onClosed);
   }
@@ -30,6 +31,19 @@ class Link {
   void send(String s) => _ws.add(s);
   void close() => unawaited(_ws.close());
 }
+
+/// The system's trusted roots plus our own copies of the common ones.
+final SecurityContext _webContext = () {
+  final c = SecurityContext(withTrustedRoots: true);
+  for (final pem in kWebRoots) {
+    try {
+      c.setTrustedCertificatesBytes(utf8.encode(pem));
+    } on TlsException {
+      // The system already has this one.
+    }
+  }
+  return c;
+}();
 
 GameServer? _server;
 

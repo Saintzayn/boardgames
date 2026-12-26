@@ -4,9 +4,9 @@ import '../net/platform_io.dart' if (dart.library.js_interop) '../net/platform_w
 import '../net/session.dart';
 
 /// The online server every copy of the app uses, e.g.
-/// 'boardgames.onrender.com'. Empty hides internet rooms; the address in
+/// 'my-server.onrender.com'. Empty hides internet rooms; the address in
 /// Settings, when there is one, comes first.
-const String kDefaultServer = '';
+const String kDefaultServer = 'boardgames-8w7n.onrender.com';
 
 /// Settings remembered on this device.
 class AppState extends ChangeNotifier {
