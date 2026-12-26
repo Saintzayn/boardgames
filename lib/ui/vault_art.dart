@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../engine/vault.dart';
 import 'art.dart';
+import 'poly.dart';
 import 'theme.dart';
 
 /// Draws in a square of 100 by 100 around the middle, with an ink outline
@@ -14,13 +15,13 @@ class _Pen {
   static final _edge = Paint()
     ..color = kInk
     ..style = PaintingStyle.stroke
-    ..strokeWidth = 6
+    ..strokeWidth = 3.4
     ..strokeJoin = StrokeJoin.round
     ..strokeCap = StrokeCap.round;
 
   void path(Path p, int col) {
     c.drawPath(p, _edge);
-    c.drawPath(p, Paint()..color = Color(col));
+    facet(c, p, Color(col));
   }
 
   void oval(double x, double y, double w, double h, int col) =>
@@ -48,12 +49,17 @@ class _Pen {
   }
 
   void curve(Path p, int col, double w, {bool edge = true}) {
-    if (edge) c.drawPath(p, Paint.from(_edge)..strokeWidth = w + 6);
-    c.drawPath(
-        p,
-        Paint.from(_edge)
-          ..color = Color(col)
-          ..strokeWidth = w);
+    Paint pen(Color x, double w) => Paint.from(_edge)
+      ..color = x
+      ..strokeWidth = w;
+    if (edge) c.drawPath(p, pen(kInk, w + 3.4));
+    if (w < 3) {
+      c.drawPath(p, pen(Color(col), w));
+      return;
+    }
+    c.drawPath(p, pen(Mesh.shade(Color(col), .05), w));
+    c.drawPath(p.shift(Offset(-w * .12, -w * .14)), pen(Color(col), w * .68));
+    c.drawPath(p.shift(Offset(-w * .22, -w * .24)), pen(Mesh.shade(Color(col), 1), w * .24));
   }
 
   void dot(double x, double y, double r, [int col = 0xFF14272C]) =>
@@ -800,59 +806,109 @@ void drawHero(Canvas c, int h, Offset o, double s) {
 /// A closed door, lit by how dangerous it sounds behind it.
 void drawVaultDoor(Canvas c, Rect r, int danger) {
   final w = r.width, h = r.height;
-  Path arch(double inset) => Path()
-    ..moveTo(r.left + inset, r.bottom)
-    ..lineTo(r.left + inset, r.top + w / 2)
-    ..arcToPoint(Offset(r.right - inset, r.top + w / 2),
-        radius: Radius.elliptical(w / 2 - inset, w / 2 - inset))
-    ..lineTo(r.right - inset, r.bottom)
-    ..close();
-  Paint fill(Color x) => Paint()..color = x;
+  Path arch(double inset, [double foot = 0]) {
+    final p = <Offset>[Offset(r.left + inset, r.bottom - foot)];
+    for (var i = 0; i <= 6; i++) {
+      final a = pi - i * pi / 6;
+      p.add(Offset(r.center.dx + cos(a) * (w / 2 - inset), r.top + w / 2 - sin(a) * (w / 2 - inset)));
+    }
+    p.add(Offset(r.right - inset, r.bottom - foot));
+    return Path()..addPolygon(p, true);
+  }
+
   final edge = Paint()
     ..color = kInk
     ..style = PaintingStyle.stroke
-    ..strokeWidth = w * .03;
-  final glow = const [Color(0xFF63C1EA), Color(0xFF6DBB55), Color(0xFFF08A24), Color(0xFFD8433B)][danger];
-  c.drawPath(arch(0), fill(const Color(0xFF8A8577)));
-  c.drawPath(arch(0), edge);
-  c.drawPath(arch(w * .1), fill(const Color(0xFF6B4226)));
-  c.save();
-  c.clipPath(arch(w * .1));
-  for (var k = 1; k < 4; k++) {
-    final x = r.left + w * (.1 + .2 * k);
-    c.drawLine(Offset(x, r.top), Offset(x, r.bottom), edge..strokeWidth = w * .018);
+    ..strokeJoin = StrokeJoin.round
+    ..strokeWidth = w * .022;
+  final glow = const [Color(0xFF6CC3DC), Color(0xFF86C25E), Color(0xFFF0983A), Color(0xFFE2503E)][danger];
+  // Hewn stones around the opening.
+  final d = w * .13;
+  void stone(List<Offset> q) {
+    final p = Path()..addPolygon(q, true);
+    facet(c, p, const Color(0xFF8D8778), step: w * .12);
+    c.drawPath(p, edge);
   }
-  for (final y in const [.42, .8]) {
-    c.drawRect(Rect.fromLTWH(r.left, r.top + h * y, w, h * .055), fill(const Color(0xFF3A3F48)));
-  }
-  c.drawRect(Rect.fromLTRB(r.left, r.bottom - h * .035, r.right, r.bottom), fill(glow));
-  c.restore();
-  c.drawPath(arch(w * .1), edge..strokeWidth = w * .03);
-  final eye = Rect.fromCenter(center: Offset(r.center.dx, r.top + h * .3), width: w * .34, height: h * .1);
-  c.drawRRect(RRect.fromRectAndRadius(eye, Radius.circular(w * .04)), fill(kInk));
-  if (danger == 0) {
-    c.drawRRect(RRect.fromRectAndRadius(eye.deflate(w * .025), Radius.circular(w * .02)), fill(glow));
-  } else {
-    for (final x in const [-.07, .07]) {
-      c.drawCircle(eye.center + Offset(x * w, 0), w * .035, fill(glow));
+
+  final spring = r.top + w / 2;
+  for (final x in [r.left, r.right - d]) {
+    for (var k = 0; k < 3; k++) {
+      final y0 = spring + (r.bottom - spring) * k / 3, y1 = spring + (r.bottom - spring) * (k + 1) / 3;
+      stone([Offset(x, y0), Offset(x + d, y0), Offset(x + d, y1), Offset(x, y1)]);
     }
   }
-  c.drawCircle(Offset(r.right - w * .24, r.top + h * .64), w * .05, fill(const Color(0xFFF6B93B)));
-  c.drawCircle(Offset(r.right - w * .24, r.top + h * .64), w * .05, edge..strokeWidth = w * .015);
+  for (var i = 0; i < 7; i++) {
+    final a = pi - i * pi / 7, b = pi - (i + 1) * pi / 7;
+    Offset at(double t, double q) => Offset(r.center.dx + cos(t) * q, spring - sin(t) * q);
+    stone([at(a, w / 2), at(b, w / 2), at(b, w / 2 - d), at(a, w / 2 - d)]);
+  }
+  // Planks, iron and what shines through.
+  c.save();
+  c.clipPath(arch(d));
+  const tones = [0xFF7A5232, 0xFF6E4829, 0xFF80573A, 0xFF6A4528];
+  final pw = (w - 2 * d) / 4;
+  for (var k = 0; k < 4; k++) {
+    final x = r.left + d + k * pw;
+    facet(c, Path()..addRect(Rect.fromLTRB(x, r.top, x + pw, r.bottom)), Color(tones[k]), step: w * .2);
+    c.drawLine(Offset(x, r.top), Offset(x, r.bottom), edge);
+  }
+  c.drawRect(
+      r,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.center,
+          colors: [glow.withValues(alpha: .6), glow.withValues(alpha: 0)],
+        ).createShader(r));
+  for (final y in const [.44, .8]) {
+    final iron = Path()..addRect(Rect.fromLTWH(r.left, r.top + h * y, w, h * .055));
+    facet(c, iron, const Color(0xFF5B6068), step: w * .16);
+    c.drawPath(iron, edge);
+    for (var k = 0; k < 4; k++) {
+      c.drawCircle(Offset(r.left + d + (k + .5) * pw, r.top + h * (y + .027)), w * .016,
+          Paint()..color = const Color(0xFFC9CDD0));
+    }
+  }
+  c.drawRect(Rect.fromLTRB(r.left, r.bottom - h * .03, r.right, r.bottom), Paint()..color = glow);
+  c.restore();
+  c.drawPath(arch(d), edge);
+  final eye = Rect.fromCenter(center: Offset(r.center.dx, r.top + h * .32), width: w * .36, height: h * .1);
+  final slot = Path()
+    ..addPolygon([
+      eye.topLeft + Offset(w * .03, 0),
+      eye.topRight - Offset(w * .03, 0),
+      eye.centerRight,
+      eye.bottomRight - Offset(w * .03, 0),
+      eye.bottomLeft + Offset(w * .03, 0),
+      eye.centerLeft,
+    ], true);
+  c.drawPath(slot, Paint()..color = kInk);
+  if (danger == 0) {
+    c.drawRect(eye.deflate(w * .032), Paint()..color = glow);
+  } else {
+    for (final x in const [-1.0, 1.0]) {
+      final o = eye.center + Offset(x * w * .08, 0);
+      c.drawPath(
+          Path()
+            ..addPolygon([
+              o + Offset(-x * w * .045, w * .012),
+              o + Offset(x * w * .045, -w * .03),
+              o + Offset(x * w * .02, w * .03),
+            ], true),
+          Paint()..color = glow);
+    }
+  }
+  final ring = Paint()
+    ..color = const Color(0xFFE5AE42)
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = w * .026;
+  final knob = Offset(r.right - d - w * .1, r.top + h * .64);
+  c.drawCircle(knob, w * .05, Paint.from(edge)..strokeWidth = w * .055);
+  c.drawCircle(knob, w * .05, ring);
 }
 
 void drawVaultLid(Canvas c, Size s) {
-  c.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF34304A));
-  final b = max(s.height / 5, 30.0);
-  final gap = Paint()
-    ..color = const Color(0xFF413C5C)
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 3;
-  for (var y = 0; y * b < s.height; y++) {
-    for (var x = -1; x * b * 2 < s.width; x++) {
-      c.drawRect(Rect.fromLTWH(x * b * 2 + (y.isEven ? 0 : b), y * b, b * 2, b), gap);
-    }
-  }
+  drawVaultTable(c, s);
   if (s.height > s.width * 1.2) {
     final w = s.width * .74;
     drawVaultDoor(c, Rect.fromLTWH((s.width - w) / 2, s.height - w * 1.45, w, w * 1.47), 3);
@@ -868,48 +924,103 @@ void drawVaultLid(Canvas c, Size s) {
 void drawVaultTable(Canvas c, Size s) {
   final r = Offset.zero & s;
   c.save();
-  c.clipRRect(RRect.fromRectAndRadius(r, const Radius.circular(16)));
-  c.drawRect(r, Paint()..color = const Color(0xFF3A3650));
-  final rng = Random(4);
-  const tones = [0xFF423D5A, 0xFF454060, 0xFF3E3955, 0xFF494465];
-  const h = 54.0;
-  for (var y = 0; y * h < s.height; y++) {
-    var x = y.isEven ? -20.0 : -58.0;
-    while (x < s.width) {
-      final w = 70.0 + rng.nextInt(56);
-      final stone = Rect.fromLTWH(x + 1.5, y * h + 1.5, w - 3, h - 3);
-      c.drawRRect(RRect.fromRectAndRadius(stone, const Radius.circular(6)),
-          Paint()..color = Color(tones[rng.nextInt(4)]));
-      if (rng.nextInt(5) == 0) {
-        final a = stone.topLeft + Offset(w * .3, 0);
-        c.drawPath(
-            Path()
-              ..moveTo(a.dx, a.dy)
-              ..relativeLineTo(6, 13)
-              ..relativeLineTo(-5, 9)
-              ..relativeLineTo(8, 12),
-            Paint()
-              ..color = const Color(0xFF312D45)
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2);
+  c.clipRRect(RRect.fromRectAndRadius(r, const Radius.circular(5)));
+  c.drawRect(r, Paint()..color = const Color(0xFF2B2736));
+  final far = Rect.fromLTRB(s.width * .25, s.height * .13, s.width * .75, s.height * .6);
+  final near = Rect.fromLTRB(-s.width * .12, -s.height * .16, s.width * 1.12, s.height * 1.12);
+  final rng = Random(5);
+  final torches = [
+    Offset(far.left - s.width * .07, far.top + far.height * .34),
+    Offset(far.right + s.width * .07, far.top + far.height * .34),
+  ];
+  final reach = s.longestSide * .5;
+  void block(List<Offset> q, Color stone) {
+    final mid = q.fold(Offset.zero, (a, b) => a + b) / q.length.toDouble();
+    final near = torches.map((t) => (t - mid).distance).reduce(min);
+    final light = (1 - near / reach).clamp(0.0, 1.0);
+    final v = rng.nextDouble() * .16 - .08;
+    final col = Color.lerp(Color.lerp(stone, const Color(0xFF231E30), .42 + v - light * .4)!,
+        const Color(0xFFF0A24C), light * light * .3)!;
+    final small = [for (final p in q) Offset.lerp(p, mid, .05)!];
+    final core = [for (final p in q) Offset.lerp(p, mid, .2)!];
+    c.drawPath(Path()..addPolygon(small, true), Paint()..color = col);
+    for (var i = 0; i < q.length; i++) {
+      final j = (i + 1) % q.length;
+      final d = small[j] - small[i];
+      final up = -(d.dx * .7 + -d.dy * .5) / max(d.distance, 1);
+      c.drawPath(
+          Path()..addPolygon([small[i], small[j], core[j], core[i]], true),
+          Paint()
+            ..color =
+                up < 0 ? Color.fromRGBO(255, 236, 196, -up * .16) : Color.fromRGBO(16, 10, 26, up * .26));
+    }
+    c.drawPath(Path()..addPolygon([core[0], core[1], core[2]], true),
+        Paint()..color = Color.fromRGBO(255, 240, 210, rng.nextDouble() * .05));
+  }
+
+  // [z] runs from the far wall (0) to the viewer (1).
+  Rect ring(double z) => Rect.lerp(far, near, z * z * .75 + z * .25)!;
+  const deep = 5;
+  for (var k = 0; k < deep; k++) {
+    final a = ring(k / deep), b = ring((k + 1) / deep);
+    for (var i = 0; i < 6; i++) {
+      final shift = k.isEven ? 0.0 : .5;
+      final x0 = ((i - shift) / 5.5).clamp(0.0, 1.0), x1 = ((i + 1 - shift) / 5.5).clamp(0.0, 1.0);
+      if (x1 <= x0) continue;
+      Offset on(Rect r, double x, bool floor) => Offset(r.left + r.width * x, floor ? r.bottom : r.top);
+      block([on(a, x0, true), on(a, x1, true), on(b, x1, true), on(b, x0, true)], const Color(0xFF8A8172));
+      block(
+          [on(b, x0, false), on(b, x1, false), on(a, x1, false), on(a, x0, false)], const Color(0xFF5B5566));
+    }
+    for (var i = 0; i < 5; i++) {
+      final y0 = i / 5, y1 = (i + 1) / 5;
+      for (final left in const [true, false]) {
+        Offset on(Rect r, double y) => Offset(left ? r.left : r.right, r.top + r.height * y);
+        final q = [on(b, y0), on(a, y0), on(a, y1), on(b, y1)];
+        block(left ? q : [q[1], q[0], q[3], q[2]], const Color(0xFF7D7486));
       }
-      x += w;
     }
   }
-  for (final x in [0.0, s.width]) {
-    final o = Offset(x, 0), far = min(s.width * .55, 340.0);
+  for (var y = 0; y < 6; y++) {
+    for (var x = -1; x < 8; x++) {
+      final w = far.width / 7, h = far.height / 6, off = y.isEven ? 0.0 : w / 2;
+      final q = Rect.fromLTWH(far.left + x * w + off, far.top + y * h, w, h).intersect(far);
+      if (q.width <= 1) continue;
+      block([q.topLeft, q.topRight, q.bottomRight, q.bottomLeft], const Color(0xFF7D7486));
+    }
+  }
+  // Moss on the floor and roots through the ceiling.
+  for (var i = 0; i < 9; i++) {
+    final o = Offset(rng.nextDouble() * s.width, s.height * (.66 + rng.nextDouble() * .32));
+    final k = 8 + rng.nextDouble() * 16;
+    c.drawPath(
+        Path()
+          ..addPolygon([
+            for (var j = 0; j < 6; j++)
+              o + Offset(cos(j * pi / 3) * k * (1 + rng.nextDouble() * .6), sin(j * pi / 3) * k * .4),
+          ], true),
+        Paint()..color = const Color(0x556F8F4E));
+  }
+  for (final t in torches) {
+    final k = min(s.shortestSide * .11, 52.0);
     c.drawCircle(
-        o,
-        far,
+        t,
+        k * 5,
         Paint()
-          ..shader = const RadialGradient(colors: [Color(0x66F6A03B), Color(0x00F6A03B)])
-              .createShader(Rect.fromCircle(center: o, radius: far)));
+          ..shader = const RadialGradient(colors: [Color(0x8CFFB45A), Color(0x00FFB45A)])
+              .createShader(Rect.fromCircle(center: t, radius: k * 5)));
+    _in(c, t + Offset(0, k * .3), k * 2, (p) {
+      p.poly([-7, 6, 7, 6, 4, 48, -4, 48], 0xFF6E4829);
+      p.poly([-12, -2, 12, -2, 8, 12, -8, 12], 0xFF6B7078);
+      p.poly([-12, -2, -17, -22, -8, -18, -3, -46, 7, -24, 14, -30, 12, -2], 0xFFF08A2C);
+      p.poly([-6, -3, -8, -15, 0, -28, 7, -13, 5, -3], 0xFFFFD873);
+    });
   }
   c.restore();
-  c.drawRRect(
-      RRect.fromRectAndRadius(r.deflate(1.5), const Radius.circular(15)),
+  c.drawRect(
+      r.deflate(1.5),
       Paint()
-        ..color = const Color(0xFF6A638C)
+        ..color = kLine
         ..style = PaintingStyle.stroke
         ..strokeWidth = 3);
 }

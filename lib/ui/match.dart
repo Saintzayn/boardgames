@@ -6,6 +6,7 @@ import '../engine/sound_cues.dart';
 import '../net/lan_code.dart';
 import '../net/session.dart';
 import 'app_state.dart';
+import 'art.dart';
 import 'colony_view.dart';
 import 'duel_view.dart';
 import 'land_view.dart';
@@ -110,80 +111,83 @@ class _MatchScreenState extends State<MatchScreen> {
           if (!did) _leave();
         },
         child: Scaffold(
-          body: SafeArea(
-            child: ListenableBuilder(
-              listenable: s,
-              builder: (context, _) {
-                final o = s;
-                final lobby = o is OnlineSession && !o.playing;
-                return Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            tooltip: tx('Geri', 'Back'),
-                            onPressed: _leave,
-                            icon: const Icon(Icons.arrow_back),
-                          ),
-                          Expanded(
-                            child: Text(
-                              gameName(s.gameId),
-                              overflow: TextOverflow.ellipsis,
-                              style: kDisplay.copyWith(fontSize: 21),
+          body: Stack(fit: StackFit.expand, children: [
+            const Drawing('wall', drawStoneWall, facets: 0),
+            SafeArea(
+              child: ListenableBuilder(
+                listenable: s,
+                builder: (context, _) {
+                  final o = s;
+                  final lobby = o is OnlineSession && !o.playing;
+                  return Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: tx('Geri', 'Back'),
+                              onPressed: _leave,
+                              icon: const Icon(Icons.arrow_back),
                             ),
-                          ),
-                          if (o is OnlineSession && !lobby)
-                            Text(
-                              prettyCode(o.code),
-                              style: const TextStyle(color: kMuted, fontWeight: FontWeight.w600),
+                            Expanded(
+                              child: Text(
+                                gameName(s.gameId),
+                                overflow: TextOverflow.ellipsis,
+                                style: kDisplay.copyWith(fontSize: 21),
+                              ),
                             ),
-                          IconButton(
-                            tooltip: app.sound ? tx('Sesi kapat', 'Mute') : tx('Sesi aç', 'Unmute'),
-                            onPressed: () => setState(() => app.update(sound: !app.sound)),
-                            icon: Icon(app.sound ? Icons.volume_up : Icons.volume_off),
-                          ),
-                          IconButton(
-                            tooltip: tx('Nasıl oynanır?', 'How to play'),
-                            onPressed: () => showLessons(context, s.gameId),
-                            icon: const Icon(Icons.help_outline),
-                          ),
-                        ],
-                      ),
-                    ),
-                    if (o is OnlineSession && (o.state == LinkState.lost || o.state == LinkState.gone))
-                      Container(
-                        width: double.infinity,
-                        color: kCoral,
-                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                        child: Text(
-                          o.state == LinkState.gone
-                              ? tx(
-                                  'Oda kapandı. Çıkıp yeni bir oda açın.',
-                                  'The room has closed. Leave and open a new one.',
-                                )
-                              : tx('Bağlantı koptu, yeniden bağlanıyor…', 'Connection lost, reconnecting…'),
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(color: kInk, fontWeight: FontWeight.w800),
+                            if (o is OnlineSession && !lobby)
+                              Text(
+                                prettyCode(o.code),
+                                style: const TextStyle(color: kMuted, fontWeight: FontWeight.w600),
+                              ),
+                            IconButton(
+                              tooltip: app.sound ? tx('Sesi kapat', 'Mute') : tx('Sesi aç', 'Unmute'),
+                              onPressed: () => setState(() => app.update(sound: !app.sound)),
+                              icon: Icon(app.sound ? Icons.volume_up : Icons.volume_off),
+                            ),
+                            IconButton(
+                              tooltip: tx('Nasıl oynanır?', 'How to play'),
+                              onPressed: () => showLessons(context, s.gameId),
+                              icon: const Icon(Icons.help_outline),
+                            ),
+                          ],
                         ),
                       ),
-                    Expanded(
-                      child: lobby
-                          ? _Lobby(o)
-                          : switch (s.gameId) {
-                              'colony' => ColonyView(s),
-                              'words' => WordsView(s),
-                              'land' => LandView(s),
-                              'vault' => VaultView(s),
-                              _ => DuelView(s),
-                            },
-                    ),
-                  ],
-                );
-              },
+                      if (o is OnlineSession && (o.state == LinkState.lost || o.state == LinkState.gone))
+                        Container(
+                          width: double.infinity,
+                          color: kCoral,
+                          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                          child: Text(
+                            o.state == LinkState.gone
+                                ? tx(
+                                    'Oda kapandı. Çıkıp yeni bir oda açın.',
+                                    'The room has closed. Leave and open a new one.',
+                                  )
+                                : tx('Bağlantı koptu, yeniden bağlanıyor…', 'Connection lost, reconnecting…'),
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(color: kInk, fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      Expanded(
+                        child: lobby
+                            ? _Lobby(o)
+                            : switch (s.gameId) {
+                                'colony' => ColonyView(s),
+                                'words' => WordsView(s),
+                                'land' => LandView(s),
+                                'vault' => VaultView(s),
+                                _ => DuelView(s),
+                              },
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
-          ),
+          ]),
         ),
       );
 }
@@ -199,7 +203,7 @@ class ResultBar extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         width: double.infinity,
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(color: kSun, borderRadius: BorderRadius.circular(14)),
+        decoration: BoxDecoration(color: kSun, borderRadius: cut(14)),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -267,7 +271,7 @@ class _Lobby extends StatelessWidget {
           children: [
             Material(
               color: kTile,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: cut(16),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
                 onTap: () => _copy(context, s.code),
@@ -322,7 +326,7 @@ class _Lobby extends StatelessWidget {
             ),
             Material(
               color: kTile,
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: cut(16),
               clipBehavior: Clip.antiAlias,
               child: Column(children: [for (final (i, m) in members.indexed) _member(i, m, info)]),
             ),

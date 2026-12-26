@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../engine/catan.dart';
 import '../engine/land.dart';
 import 'app_state.dart';
+import 'poly.dart';
+import 'retro.dart';
 import 'land_view.dart' show LandPainter, isPower, kGroupColors, squareTitle;
 import 'theme.dart';
 import 'vault_art.dart' show drawVaultLid;
@@ -12,14 +14,14 @@ import 'vault_art.dart' show drawVaultLid;
 /// Everything here is drawn by code: there are no image assets.
 
 const List<Color> kTerrain = [
-  Color(0xFF3C7D50),
-  Color(0xFFC2603B),
-  Color(0xFF94C254),
-  Color(0xFFEDC04A),
-  Color(0xFF8790A2),
-  Color(0xFFDCC58E),
+  Color(0xFF4E7F4C),
+  Color(0xFFB9653F),
+  Color(0xFF93AE55),
+  Color(0xFFD9AE4B),
+  Color(0xFF8B8A98),
+  Color(0xFFD3BC86),
 ];
-const Color kSea = Color(0xFF3F97B5);
+const Color kSea = Color(0xFF4C93A0);
 const Color kSeaDeep = Color(0xFF2F7F9C);
 
 Paint _fill(Color c) => Paint()..color = c;
@@ -39,157 +41,85 @@ Path hexPath(Offset c, double r) {
   return p..close();
 }
 
-void _tree(Canvas c, Offset o, double s, Color col) {
-  c.drawRect(
-    Rect.fromCenter(center: o + Offset(0, s * .42), width: s * .14, height: s * .24),
-    _fill(const Color(0xFF6B4A2E)),
-  );
-  for (var i = 0; i < 2; i++) {
-    final y = o.dy + (i == 0 ? .32 : 0.02) * s, w = s * (i == 0 ? .36 : .28);
-    c.drawPath(
-      Path()
-        ..moveTo(o.dx - w, y)
-        ..lineTo(o.dx + w, y)
-        ..lineTo(o.dx, y - s * .52)
-        ..close(),
-      _fill(col),
-    );
-  }
-}
-
-void _sheep(Canvas c, Offset o, double s) {
-  final legs = _stroke(const Color(0xFF3B3B3B), s * .08);
-  c.drawLine(o + Offset(-s * .16, s * .12), o + Offset(-s * .16, s * .36), legs);
-  c.drawLine(o + Offset(s * .14, s * .12), o + Offset(s * .14, s * .36), legs);
-  final wool = _fill(const Color(0xFFFDFBF3));
-  for (final d in const [(-.22, 0.0), (0.0, -.1), (.2, 0.0), (0.0, .08)]) {
-    c.drawCircle(o + Offset(d.$1 * s, d.$2 * s), s * .19, wool);
-  }
-  c.drawOval(
-    Rect.fromCenter(center: o + Offset(-s * .4, -s * .04), width: s * .22, height: s * .28),
-    _fill(const Color(0xFF3B3B3B)),
-  );
-}
-
-void _brick(Canvas c, Offset o, double s) {
-  void b(double x, double y) {
-    final r = RRect.fromRectAndRadius(
-      Rect.fromCenter(center: o + Offset(x * s, y * s), width: s * .44, height: s * .22),
-      Radius.circular(s * .04),
-    );
-    c.drawRRect(r, _fill(const Color(0xFFE58A5E)));
-    c.drawRRect(r, _stroke(const Color(0xFF7E351C), s * .04));
-  }
-
-  b(-.23, .2);
-  b(.23, .2);
-  b(0, -.04);
-}
-
-void _wheat(Canvas c, Offset o, double s, Color col) {
-  final st = _stroke(col, s * .06);
-  for (final a in const [-.32, 0.0, .32]) {
-    final top = o + Offset(sin(a) * s * .8, -s * .42 * cos(a));
-    final foot = o + Offset(0, s * .42);
-    c.drawLine(foot, top, st);
-    for (var i = 0; i < 3; i++) {
-      final p = Offset.lerp(top, foot, i * .15)!;
-      for (final side in const [-1, 1]) {
-        c.drawOval(
-          Rect.fromCenter(center: p + Offset(side * s * .07, 0), width: s * .1, height: s * .16),
-          _fill(col),
-        );
-      }
-    }
-  }
-}
-
-void _ore(Canvas c, Offset o, double s) {
-  void peak(double x, double h, double w, Color col) {
-    final base = o.dy + s * .34;
-    final p = Offset(o.dx + x * s, base - h * s);
-    c.drawPath(
-      Path()
-        ..moveTo(p.dx - w * s, base)
-        ..lineTo(p.dx, p.dy)
-        ..lineTo(p.dx + w * s, base)
-        ..close(),
-      _fill(col),
-    );
-    c.drawPath(
-      Path()
-        ..moveTo(p.dx, p.dy)
-        ..lineTo(p.dx - w * s * .34, p.dy + h * s * .34)
-        ..lineTo(p.dx, p.dy + h * s * .24)
-        ..lineTo(p.dx + w * s * .34, p.dy + h * s * .34)
-        ..close(),
-      _fill(const Color(0xFFF4F5F8)),
-    );
-  }
-
-  peak(.2, .5, .3, const Color(0xFF4C5468));
-  peak(-.14, .72, .36, const Color(0xFF5F687F));
-}
-
 /// The symbol of one resource, about [s] wide.
 void drawResource(Canvas c, int r, Offset o, double s) {
+  void at(Mesh m, double y, double k) =>
+      m.draw(c, o + Offset(0, y * s), s * k, tilt: .45, outline: kInk, line: .045);
   switch (r) {
     case 0:
-      _tree(c, o, s, const Color(0xFF1F5535));
+      at(treeMesh(const Color(0xFF3F7A45)), .48, .82);
     case 1:
-      _brick(c, o, s);
+      at(bricksMesh(), .24, .92);
     case 2:
-      _sheep(c, o + Offset(s * .06, 0), s);
+      at(sheepMesh(), .36, 1.05);
     case 3:
-      _wheat(c, o, s, const Color(0xFF9A6410));
+      at(sheafMesh(), .46, .84);
     case 4:
-      _ore(c, o, s);
+      at(peakMesh(), .38, .92);
   }
 }
 
 /// A terrain tile with side [r].
 void drawTile(Canvas c, int terrain, Offset o, double r) {
-  c.drawPath(hexPath(o, r), _fill(const Color(0xFFEADFBE)));
-  final p = hexPath(o, r * .94);
-  c.drawPath(p, _fill(kTerrain[terrain]));
+  c.drawPath(hexPath(o + Offset(0, r * .05), r), _fill(const Color(0xFF8A7650)));
+  c.drawPath(hexPath(o, r), _fill(const Color(0xFFE0CFA0)));
+  final p = hexPath(o, r * .93);
   c.save();
   c.clipPath(p);
-  final shade = _fill(const Color(0x14000000));
-  c.drawOval(Rect.fromCenter(center: o + Offset(0, r * 1.05), width: r * 2.2, height: r * 1.1), shade);
-  switch (terrain) {
-    case 0:
-      for (final d in const [(-.42, -.42), (.42, -.42), (0.0, -.6), (-.58, .3), (.58, .3), (0.0, .66)]) {
-        _tree(c, o + Offset(d.$1 * r, d.$2 * r), r * .4, const Color(0xFF23593A));
-      }
-    case 1:
-      for (final d in const [(-.3, -.46), (.32, -.5), (0.0, .7)]) {
-        _brick(c, o + Offset(d.$1 * r, d.$2 * r), r * .42);
-      }
-    case 2:
-      for (final d in const [(-.26, -.48), (.36, -.4), (-.5, .36), (.18, .68)]) {
-        _sheep(c, o + Offset(d.$1 * r, d.$2 * r), r * .32);
-      }
-    case 3:
-      for (final d in const [(-.4, -.4), (0.0, -.58), (.4, -.4), (-.6, .26), (.6, .26), (0.0, .7)]) {
-        _wheat(c, o + Offset(d.$1 * r, d.$2 * r), r * .36, const Color(0xFFB07A17));
-      }
-    case 4:
-      _ore(c, o + Offset(-r * .05, -r * .5), r * .8);
-      _ore(c, o + Offset(r * .1, r * .66), r * .42);
-    case 5:
-      final st = _stroke(const Color(0xFFBFA266), r * .05);
-      for (final y in const [-.42, .06, .5]) {
-        c.drawPath(
-          Path()
-            ..moveTo(o.dx - r * .55, o.dy + y * r)
-            ..quadraticBezierTo(o.dx - r * .25, o.dy + (y - .22) * r, o.dx, o.dy + y * r)
-            ..quadraticBezierTo(o.dx + r * .25, o.dy + (y + .22) * r, o.dx + r * .55, o.dy + y * r),
-          st,
-        );
-      }
+  c.drawRect(Rect.fromCircle(center: o, radius: r), _fill(kTerrain[terrain]));
+  // Uneven ground: a crooked fan of triangles.
+  final rng = Random(terrain * 31 + (o.dx ~/ 7) * 5 + (o.dy ~/ 7));
+  final ring = [
+    for (var i = 0; i < 12; i++) Offset(sin(pi / 6 * i), -cos(pi / 6 * i)) * r * (i.isEven ? 1 : .87),
+  ];
+  final mids = [
+    for (var i = 0; i < 6; i++)
+      Offset(sin(pi / 3 * i + .4), -cos(pi / 3 * i + .4)) * r * (.36 + rng.nextDouble() * .26),
+  ];
+  void tri(Offset x, Offset y, Offset z) {
+    final v = rng.nextDouble() * 2 - 1;
+    c.drawPath(Path()..addPolygon([o + x, o + y, o + z], true),
+        _fill(v > 0 ? Color.fromRGBO(255, 244, 200, v * .2) : Color.fromRGBO(30, 20, 40, -v * .2)));
+  }
+
+  for (var i = 0; i < 6; i++) {
+    final a = mids[i], b = mids[(i + 1) % 6];
+    tri(Offset.zero, a, b);
+    tri(a, ring[i * 2], ring[i * 2 + 1]);
+    tri(a, ring[i * 2 + 1], b);
+    tri(b, ring[i * 2 + 1], ring[(i * 2 + 2) % 12]);
   }
   c.restore();
+  void put(Mesh m, List<(double, double)> where, double k) {
+    for (final (x, y) in where) {
+      final at = o + Offset(x * r, y * r);
+      c.drawOval(Rect.fromCenter(center: at + Offset(r * .03, 0), width: r * k * .8, height: r * k * .34),
+          _fill(const Color(0x33201430)));
+      m.draw(c, at, r * k, turn: .5 + x);
+    }
+  }
+
+  switch (terrain) {
+    case 0:
+      put(treeMesh(const Color(0xFF3F7A45)),
+          const [(0, -.42), (-.44, -.24), (.44, -.24), (-.6, .4), (.6, .4), (-.26, .74), (.26, .76)], .42);
+    case 1:
+      put(bricksMesh(), const [(-.32, -.36), (.34, -.42), (0, .74)], .5);
+    case 2:
+      put(sheepMesh(), const [(-.24, -.38), (.4, -.26), (-.5, .5), (.24, .8)], .46);
+    case 3:
+      put(sheafMesh(), const [(0, -.42), (-.42, -.22), (.42, -.22), (-.58, .46), (.58, .46), (0, .82)], .36);
+    case 4:
+      put(peakMesh(), const [(-.02, -.22)], .8);
+      put(peakMesh(), const [(.06, .82)], .42);
+    case 5:
+      put(_cactus, const [(-.34, -.3), (.4, .5)], .5);
+  }
 }
+
+final Mesh _cactus = Mesh.lathe(const [(.13, 0), (.13, .8), (.06, .92)], const Color(0xFF6E9450), n: 6) +
+    Mesh.lathe(const [(.08, .3), (.08, .62), (.03, .7)], const Color(0xFF7DA55A), n: 5).move(.27, 0, 0) +
+    Mesh.box(.1, .3, -.05, .3, .4, .05, const Color(0xFF6E9450));
 
 void drawText(
   Canvas c,
@@ -207,7 +137,7 @@ void drawText(
     ),
     textDirection: TextDirection.ltr,
   )..layout();
-  t.paint(c, o - Offset(t.width / 2, t.height / 2));
+  Retro.text(c, t, o - Offset(t.width / 2, t.height / 2), size);
 }
 
 void drawNumber(Canvas c, int n, Offset o, double r) {
@@ -225,123 +155,68 @@ void drawNumber(Canvas c, int n, Offset o, double r) {
 Color _edgeOf(Color c) => c.computeLuminance() > .6 ? const Color(0xFF4A4638) : const Color(0xFFFFFFFF);
 
 void drawHouse(Canvas c, Offset o, double s, Color col) {
-  final p = Path()
-    ..moveTo(o.dx - s * .5, o.dy + s * .5)
-    ..lineTo(o.dx - s * .5, o.dy - s * .1)
-    ..lineTo(o.dx, o.dy - s * .6)
-    ..lineTo(o.dx + s * .5, o.dy - s * .1)
-    ..lineTo(o.dx + s * .5, o.dy + s * .5)
-    ..close();
-  c.drawPath(p, _stroke(_edgeOf(col), s * .24));
-  c.drawPath(p, _fill(col));
+  houseMesh(col)
+      .draw(c, o + Offset(0, s * .38), s * 1.12, turn: .62, tilt: .62, outline: _edgeOf(col), line: .07);
 }
 
 void drawCity(Canvas c, Offset o, double s, Color col) {
-  final p = Path()
-    ..moveTo(o.dx - s * .75, o.dy + s * .5)
-    ..lineTo(o.dx - s * .75, o.dy - s * .45)
-    ..lineTo(o.dx - s * .35, o.dy - s * .85)
-    ..lineTo(o.dx + s * .05, o.dy - s * .45)
-    ..lineTo(o.dx + s * .05, o.dy - s * .1)
-    ..lineTo(o.dx + s * .75, o.dy - s * .1)
-    ..lineTo(o.dx + s * .75, o.dy + s * .5)
-    ..close();
-  c.drawPath(p, _stroke(_edgeOf(col), s * .24));
-  c.drawPath(p, _fill(col));
-  c.drawRect(
-    Rect.fromCenter(center: o + Offset(-s * .35, -s * .2), width: s * .2, height: s * .26),
-    _fill(_edgeOf(col).withValues(alpha: .8)),
-  );
+  cityMesh(col)
+      .draw(c, o + Offset(0, s * .5), s * 1.12, turn: .4, tilt: .55, outline: _edgeOf(col), line: .07);
 }
 
 void drawRoad(Canvas c, Offset a, Offset b, double w, Color col) {
   final p = Offset.lerp(a, b, .17)!, q = Offset.lerp(a, b, .83)!;
-  c.drawLine(p, q, _stroke(_edgeOf(col), w * 1.55));
-  c.drawLine(p, q, _stroke(col, w));
+  final down = Offset(0, w * .38);
+  Paint flat(Color x, double w) => _stroke(x, w)..strokeCap = StrokeCap.square;
+  c.drawLine(p + down * .5, q + down * .5, flat(_edgeOf(col), w * 1.7));
+  c.drawLine(p + down, q + down, flat(Color.lerp(col, const Color(0xFF211A33), .5)!, w));
+  c.drawLine(p, q, flat(col, w));
+  c.drawLine(p - down * .7, q - down * .7, flat(Color.lerp(col, const Color(0xFFFFF3D2), .45)!, w * .22));
 }
 
 void drawRobber(Canvas c, Offset o, double s) {
-  final body = Path()
-    ..moveTo(o.dx - s * .34, o.dy + s * .55)
-    ..quadraticBezierTo(o.dx - s * .3, o.dy - s * .1, o.dx, o.dy - s * .12)
-    ..quadraticBezierTo(o.dx + s * .3, o.dy - s * .1, o.dx + s * .34, o.dy + s * .55)
-    ..close();
-  final rim = _stroke(const Color(0xFFFBF6E6), s * .14);
-  c.drawPath(body, rim);
-  c.drawCircle(o - Offset(0, s * .3), s * .24, rim);
-  c.drawPath(body, _fill(const Color(0xFF23252B)));
-  c.drawCircle(o - Offset(0, s * .3), s * .24, _fill(const Color(0xFF23252B)));
+  robberMesh().draw(c, o + Offset(0, s * .5), s * 1.05,
+      turn: .3, tilt: .4, outline: const Color(0xFFFBF6E6), line: .06);
 }
 
 void drawStone(Canvas c, Offset o, double r, bool white, bool king) {
-  final base = white ? const Color(0xFFF6EFDC) : const Color(0xFF2B2A30);
-  final rim = white ? const Color(0xFFC9B88F) : const Color(0xFF0F0F13);
-  final ring = white ? const Color(0xFFD9CBA6) : const Color(0xFF4A4852);
-  c.drawCircle(o + Offset(0, r * .12), r, _fill(const Color(0x40000000)));
-  c.drawCircle(o + Offset(0, r * .06), r, _fill(rim));
-  c.drawCircle(o - Offset(0, r * .04), r * .96, _fill(base));
-  c.drawCircle(o - Offset(0, r * .04), r * .68, _stroke(ring, r * .09));
-  if (king) {
-    final g = _fill(kSun);
-    final k = o - Offset(0, r * .02);
-    c.drawPath(
-      Path()
-        ..moveTo(k.dx - r * .42, k.dy + r * .28)
-        ..lineTo(k.dx - r * .5, k.dy - r * .26)
-        ..lineTo(k.dx - r * .2, k.dy - r * .02)
-        ..lineTo(k.dx, k.dy - r * .42)
-        ..lineTo(k.dx + r * .2, k.dy - r * .02)
-        ..lineTo(k.dx + r * .5, k.dy - r * .26)
-        ..lineTo(k.dx + r * .42, k.dy + r * .28)
-        ..close(),
-      g,
-    );
-    if (white) {
-      c.drawCircle(o - Offset(0, r * .04), r * .82, _stroke(kSun, r * .07));
-    }
-  }
+  c.drawOval(Rect.fromCenter(center: o + Offset(r * .06, r * .3), width: r * 2.2, height: r * 1.8),
+      _fill(const Color(0x40180F20)));
+  stoneMesh(white ? const Color(0xFFEADFC4) : const Color(0xFF4B4556),
+          white ? const Color(0xFFC2AE85) : const Color(0xFF352F42), king)
+      .draw(c, o + Offset(0, r * (king ? .26 : .16)), r, turn: .26, tilt: .98, outline: kInk, line: .05);
 }
-
-const String _glyphs = '\u265F\u265E\u265D\u265C\u265B\u265A';
 
 /// [piece] uses the engine's codes (positive is white).
 void drawChessPiece(Canvas c, int piece, Offset o, double size) {
-  final g = _glyphs[piece.abs() - 1];
   final white = piece > 0;
-  for (final outline in const [true, false]) {
-    final paint = outline
-        ? _stroke(white ? const Color(0xFF2B2A30) : const Color(0xFFF3EBD6), size * .055)
-        : _fill(white ? const Color(0xFFFFFBEF) : const Color(0xFF2B2A30));
-    final t = TextPainter(
-      text: TextSpan(
-        text: g,
-        style: TextStyle(fontFamily: 'Pieces', fontSize: size * .8, height: 1, foreground: paint),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    // Centre the drawn shape itself (it spans about 0 to .74 em above the
-    // baseline); line boxes differ between platforms.
-    final baseline = o.dy + size * .8 * .37;
-    t.paint(
-      c,
-      Offset(o.dx - t.width / 2, baseline - t.computeDistanceToActualBaseline(TextBaseline.alphabetic)),
-    );
-  }
+  c.drawOval(
+      Rect.fromCenter(center: o + Offset(size * .04, size * .35), width: size * .62, height: size * .24),
+      _fill(const Color(0x4D180F20)));
+  chessMesh(piece.abs(), white ? const Color(0xFFF1E6CB) : const Color(0xFF57506B),
+          white ? const Color(0xFFD9A441) : const Color(0xFFC0733C))
+      .draw(c, o + Offset(0, size * .35), size * const [.72, .66, .62, .7, .6, .56][piece.abs() - 1],
+          turn: piece.abs() == 2 ? .42 : .2,
+          tilt: .42,
+          outline: white ? const Color(0xFF33293A) : const Color(0xFF17111F),
+          line: .035);
 }
 
 class _FnPainter extends CustomPainter {
-  _FnPainter(this.fn, this.key);
+  _FnPainter(this.fn, this.key, this.facets);
+  final double facets;
   final void Function(Canvas, Size) fn;
   final Object key;
   @override
-  void paint(Canvas canvas, Size size) => fn(canvas, size);
+  void paint(Canvas canvas, Size size) => Retro.paint(canvas, size, fn, facets: facets);
   @override
   bool shouldRepaint(_FnPainter old) => old.key != key;
 }
 
 /// A small drawing; [id] says when it has to be redrawn.
 class Drawing extends StatelessWidget {
-  const Drawing(this.id, this.draw, {super.key, this.width, this.height});
+  const Drawing(this.id, this.draw, {super.key, this.width, this.height, this.facets = .4});
+  final double facets;
   final Object id;
   final void Function(Canvas, Size) draw;
   final double? width;
@@ -349,7 +224,7 @@ class Drawing extends StatelessWidget {
   @override
   Widget build(BuildContext context) => CustomPaint(
         size: Size(width ?? double.infinity, height ?? width ?? double.infinity),
-        painter: _FnPainter(draw, id),
+        painter: _FnPainter(draw, id, facets),
       );
 }
 
@@ -370,24 +245,11 @@ class Die extends StatelessWidget {
   final int value;
   final double size;
   final bool red;
-  static const _pips = [
-    [(0, 0)],
-    [(-1, -1), (1, 1)],
-    [(-1, -1), (0, 0), (1, 1)],
-    [(-1, -1), (1, 1), (-1, 1), (1, -1)],
-    [(-1, -1), (1, 1), (-1, 1), (1, -1), (0, 0)],
-    [(-1, -1), (1, 1), (-1, 1), (1, -1), (-1, 0), (1, 0)],
-  ];
   @override
-  Widget build(BuildContext context) => Drawing((value, red), (c, s) {
-        c.drawRRect(
-          RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(size * .2)),
-          _fill(red ? kCoral : kPaper),
-        );
-        for (final (x, y) in _pips[value - 1]) {
-          c.drawCircle(
-              s.center(Offset(x * size * .26, y * size * .26)), size * .09, _fill(red ? kPaper : kInk));
-        }
+  Widget build(BuildContext context) => Drawing(('die', value, red, size), (c, s) {
+        dieMesh(value, red ? const Color(0xFFC8553D) : const Color(0xFFEDE1C4), red ? kPaper : kInk).draw(
+            c, s.center(Offset(0, size * .02)), size * .66,
+            turn: .24, tilt: 1.24, outline: kInk, line: .03);
       }, width: size);
 }
 
@@ -426,48 +288,80 @@ void drawWordCard(Canvas c, Rect r, String word, int? owner) {
 
 /// The app's mark: two tumbling dice.
 void drawLogo(Canvas c, Size s) {
-  void die(Offset o, double r, double turn, Color face, Color pip, List<Offset> pips) {
-    c.save();
-    c.translate(o.dx, o.dy);
-    c.rotate(turn);
-    c.drawRRect(
-      RRect.fromRectAndRadius(
-        Rect.fromCenter(center: Offset.zero, width: r * 2, height: r * 2),
-        Radius.circular(r * .42),
-      ),
-      _fill(face),
-    );
-    for (final p in pips) {
-      c.drawCircle(p * r * .5, r * .17, _fill(pip));
-    }
-    c.restore();
-  }
-
-  final r = s.height * .3;
-  die(Offset(s.width * .34, s.height * .4), r, -.28, kSun, kInk, const [
-    Offset(-1, -1),
-    Offset(1, 1),
-    Offset.zero,
-  ]);
-  die(Offset(s.width * .69, s.height * .64), r, .3, kCoral, kPaper, const [
-    Offset(-1, -1), Offset(1, 1), Offset(-1, 1), Offset(1, -1), //
-  ]);
+  dieMesh(5, kSun, kInk).draw(c, Offset(s.width * .34, s.height * .4), s.height * .44,
+      turn: .7, tilt: .75, outline: kInk, line: .04);
+  dieMesh(4, kCoral, kPaper).draw(c, Offset(s.width * .68, s.height * .64), s.height * .42,
+      turn: .25, tilt: .7, outline: kInk, line: .04);
 }
 
 /// A faint board behind the home screen.
 void drawBackdrop(Canvas c, Size s) {
-  final q = max(s.shortestSide / 5, 90.0);
-  c.save();
-  c.clipRect(Offset.zero & s);
-  c.translate(s.width, 0);
-  c.rotate(.42);
-  final p = _fill(const Color(0xFF1B3B43));
-  for (var x = -9; x < 3; x++) {
-    for (var y = -3; y < 12; y++) {
-      if ((x + y).isEven) c.drawRect(Rect.fromLTWH(x * q, y * q, q, q), p);
+  final rng = Random(21);
+  // Evening sky in broad steps, a low sun, and hills behind hills.
+  const sky = [0xFF3E5A66, 0xFF4F6B70, 0xFF6B7F78, 0xFF93927A, 0xFFBFA173, 0xFFDDB277];
+  for (var i = 0; i < sky.length; i++) {
+    c.drawRect(Rect.fromLTRB(0, s.height * .105 * i, s.width, s.height), _fill(Color(sky[i])));
+  }
+  final sun = Offset(s.width * .74, s.height * .4);
+  c.drawPath(
+      Path()
+        ..addPolygon(
+            [for (var i = 0; i < 9; i++) sun + Offset(cos(i * pi / 4.5), sin(i * pi / 4.5)) * 58], true),
+      _fill(const Color(0xFFF6DB9A)));
+  void hills(double base, double height, double step, Color col) {
+    var last = Offset(-step, s.height * base);
+    var crest = true;
+    for (var x = 0.0; last.dx < s.width; x += step) {
+      final next = Offset(x + rng.nextDouble() * step * .4,
+          s.height * base - (crest ? height * (.55 + rng.nextDouble() * .45) : 0));
+      final foot = Offset((last.dx + next.dx) / 2 + step * .2, s.height);
+      c.drawPath(Path()..addPolygon([last, next, Offset(next.dx, s.height), Offset(last.dx, s.height)], true),
+          _fill(col));
+      c.drawPath(Path()..addPolygon([last, next, foot], true),
+          _fill(crest ? const Color(0x1FFFE9B8) : const Color(0x33201838)));
+      last = next;
+      crest = !crest;
     }
   }
-  c.restore();
+
+  final u = max(s.shortestSide / 5, 80.0);
+  hills(.56, u * 1.7, u * .95, const Color(0xFF7F8686));
+  hills(.66, u * 1.15, u * .8, const Color(0xFF5F7570));
+  hills(.77, u * .7, u * .9, const Color(0xFF486455));
+  for (var i = 0; i < s.width / 34; i++) {
+    final x = i * 34.0 + rng.nextDouble() * 26, k = 38 + rng.nextDouble() * 34;
+    treeMesh(const Color(0xFF3F6B48))
+        .draw(c, Offset(x, s.height * (.8 + rng.nextDouble() * .05)), k, turn: x);
+  }
+  hills(.88, u * .28, u * .8, const Color(0xFF3B5344));
+  c.drawRect(Offset.zero & s, _fill(const Color(0x2E1C2430)));
+}
+
+/// Large worn blocks behind a running game.
+void drawStoneWall(Canvas c, Size s) {
+  final rng = Random(8);
+  c.drawRect(Offset.zero & s, _fill(const Color(0xFF242A2C)));
+  const h = 84.0;
+  for (var y = 0; y * h < s.height; y++) {
+    var x = -rng.nextInt(90).toDouble();
+    while (x < s.width) {
+      final w = 110.0 + rng.nextInt(90);
+      final r = Rect.fromLTWH(x + 1.5, y * h + 1.5, w - 3, h - 3), q = r.deflate(9);
+      final col = Color.lerp(const Color(0xFF364042), const Color(0xFF434C4A), rng.nextDouble())!;
+      void side(List<Offset> p, double lit) =>
+          c.drawPath(Path()..addPolygon(p, true), _fill(Mesh.shade(col, lit)));
+      side([r.topLeft, r.topRight, q.topRight, q.topLeft], .78);
+      side([r.topLeft, q.topLeft, q.bottomLeft, r.bottomLeft], .68);
+      side([r.topRight, r.bottomRight, q.bottomRight, q.topRight], .3);
+      side([r.bottomLeft, q.bottomLeft, q.bottomRight, r.bottomRight], .2);
+      final m = q.center + Offset((rng.nextDouble() - .5) * q.width * .5, (rng.nextDouble() - .5) * 20);
+      side([q.topLeft, q.topRight, m], .6);
+      side([q.topRight, q.bottomRight, m], .5);
+      side([q.bottomRight, q.bottomLeft, m], .46);
+      side([q.bottomLeft, q.topLeft, m], .56);
+      x += w;
+    }
+  }
 }
 
 void drawIcon(Canvas c, IconData icon, Offset o, double size, Color col) {
@@ -484,17 +378,10 @@ void drawIcon(Canvas c, IconData icon, Offset o, double size, Color col) {
 
 /// A little house for the street band, or a hotel.
 void drawBuilding(Canvas c, Offset o, double s, {bool hotel = false}) {
-  final w = hotel ? s * .95 : s * .5;
-  final p = Path()
-    ..moveTo(o.dx - w, o.dy + s * .5)
-    ..lineTo(o.dx - w, o.dy - s * .1)
-    ..lineTo(o.dx - (hotel ? w * .55 : 0), o.dy - s * .6)
-    ..lineTo(o.dx + (hotel ? w * .55 : 0), o.dy - s * .6)
-    ..lineTo(o.dx + w, o.dy - s * .1)
-    ..lineTo(o.dx + w, o.dy + s * .5)
-    ..close();
-  c.drawPath(p, _stroke(kInk, s * .2));
-  c.drawPath(p, _fill(hotel ? kSun : const Color(0xFFFFFFFF)));
+  hotel
+      ? hotelMesh().draw(c, o + Offset(0, s * .5), s * 1.05, turn: .3, tilt: .5, outline: kInk, line: .07)
+      : houseMesh(const Color(0xFFF1E6CB))
+          .draw(c, o + Offset(0, s * .5), s * 1.05, turn: .6, tilt: .5, outline: kInk, line: .09);
 }
 
 void drawLandBoard(Canvas c, Size size, LandGame g, List<int> shown, int? open) {
@@ -503,15 +390,15 @@ void drawLandBoard(Canvas c, Size size, LandGame g, List<int> shown, int? open) 
   final rr = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(u * .25));
   c.save();
   c.clipRRect(rr);
-  c.drawRect(Offset.zero & size, _fill(const Color(0xFFDDEBDD)));
+  c.drawRect(Offset.zero & size, _fill(const Color(0xFFB9C29A)));
   final names = unit.width >= 40;
-  final line = _stroke(const Color(0xFF2F4A50), max(1, u * .025));
+  final line = _stroke(const Color(0xFF4A3F35), max(1, u * .025));
   for (var i = 0; i < kBoardSize; i++) {
     final q = kSquares[i];
     final r = LandPainter.cell(i, size);
     final corner = i % 10 == 0;
     final side = i ~/ 10;
-    c.drawRect(r, _fill(corner ? const Color(0xFFCFE0D3) : kPaper));
+    c.drawRect(r, _fill(corner ? const Color(0xFFC9BE97) : kPaper));
     // [w] runs along the edge of the board, [h] towards its middle.
     final flat = side.isEven;
     final w = flat ? r.width : r.height, h = flat ? r.height : r.width;
@@ -586,9 +473,45 @@ void drawLandBoard(Canvas c, Size size, LandGame g, List<int> shown, int? open) 
     }
     c.drawRect(r, line);
   }
+  _skyline(c, LandPainter.inner(size));
   if (open != null) c.drawRect(LandPainter.cell(open, size).deflate(u * .04), _stroke(kSun, u * .11));
   c.restore();
-  c.drawRRect(rr, _stroke(const Color(0xFF2F4A50), max(1.5, u * .05)));
+  c.drawRRect(rr, _stroke(const Color(0xFF4A3F35), max(1.5, u * .05)));
+}
+
+/// A small town along the lower edge of the board's middle.
+void _skyline(Canvas c, Rect r) {
+  final rng = Random(12);
+  c.save();
+  c.clipRect(r);
+  const tones = [0xFFC9A877, 0xFFB98C6B, 0xFF9DA38A, 0xFFD6BE8E, 0xFFA7907F];
+  final k = r.height * .1, n = (r.width / (k * 1.15)).ceil();
+  for (final back in const [true, false]) {
+    for (var i = 0; i <= n; i++) {
+      final x = r.left + (i + (back ? .5 : 0)) * k * 1.15;
+      final o = Offset(x, r.bottom - (back ? k * .75 : k * .1));
+      // Low in the middle, so that the words there have room.
+      final edge = ((x - r.center.dx).abs() / (r.width / 2)).clamp(0.0, 1.0);
+      final h = (back ? .7 : .4) + edge * edge * (back ? 2.4 : 1.1) * (.6 + rng.nextDouble() * .5);
+      final col = Color.lerp(Color(tones[rng.nextInt(5)]), const Color(0xFFB9C29A), back ? .5 : .25)!;
+      if (!back && rng.nextInt(3) == 0) {
+        treeMesh(const Color(0xFF6E9156)).draw(c, o, k * .8, turn: x, tilt: .3, kept: false);
+      } else if (h > 1.3) {
+        (Mesh.box(-.42, 0, -.4, .42, h, .4, col) + Mesh.box(-.26, h, -.24, .26, h + .22, .24, col))
+            .draw(c, o, k, turn: .5, tilt: .3, kept: false);
+      } else {
+        Mesh.house(.46, .4, h * .75, h * .75 + .4, col,
+                Color.lerp(const Color(0xFFA85B43), col, back ? .5 : .1)!)
+            .draw(c, o, k, turn: .5, tilt: .3, kept: false);
+      }
+    }
+  }
+  c.restore();
+}
+
+void drawLandTokens(Canvas c, Size size, LandGame g, List<int> shown) {
+  final unit = LandPainter.unit(size);
+  final u = min(unit.width, unit.height);
   for (var i = 0; i < kBoardSize; i++) {
     final here = [
       for (var p = 0; p < shown.length; p++)
@@ -646,13 +569,7 @@ void drawPiece(Canvas c, int piece, Offset o, double s) {
   c.translate(o.dx, o.dy);
   c.scale(s / 100);
   final edge = _stroke(kInk, 5);
-  final metal = Paint()
-    ..shader = const LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [Color(0xFFFFFFFF), Color(0xFFD3DADF), Color(0xFF8D99A3), Color(0xFFC3CCD2)],
-      stops: [0, .35, .75, 1],
-    ).createShader(const Rect.fromLTRB(-45, -48, 45, 48));
+  final metal = _fill(const Color(0xFFC6CDD2));
   final dark = _fill(const Color(0xFF5E6A74));
   final crease = _stroke(const Color(0xFF5E6A74), 3.5);
   final shine = _stroke(const Color(0xE6FFFFFF), 4);
@@ -660,10 +577,10 @@ void drawPiece(Canvas c, int piece, Offset o, double s) {
   // Outlines first, so that the parts of one piece melt into each other.
   void cast(List<Path> parts) {
     for (final p in parts) {
-      c.drawPath(p, edge..strokeWidth = 9);
+      c.drawPath(p, edge..strokeWidth = 5);
     }
     for (final p in parts) {
-      c.drawPath(p, metal);
+      facet(c, p, const Color(0xFFC6CDD2));
     }
   }
 
@@ -871,7 +788,7 @@ void _wrapped(Canvas c, String s, Offset o, double size, double width, [double h
     fit *= .92;
     t = lay(s, fit)..layout(maxWidth: width);
   }
-  t.paint(c, o - Offset(t.width / 2, t.height / 2));
+  Retro.text(c, t, o - Offset(t.width / 2, t.height / 2), fit);
 }
 
 /// Lid art for the home screen.
@@ -880,20 +797,26 @@ void drawLid(Canvas c, Size s, String game) {
   c.clipRect(Offset.zero & s);
   switch (game) {
     case 'chess':
-      c.drawRect(Offset.zero & s, _fill(const Color(0xFF5E8A7B)));
+      c.drawRect(Offset.zero & s, _fill(const Color(0xFF7C8E72)));
       final q = max(s.height / 3, 56.0);
       for (var y = 0; y * q < s.height; y++) {
         for (var x = 0; x * q < s.width + q; x++) {
           if ((x + y).isEven) {
-            c.drawRect(Rect.fromLTWH(s.width - (x + 1) * q, y * q, q, q), _fill(const Color(0xFF517A6D)));
+            c.drawRect(Rect.fromLTWH(s.width - (x + 1) * q, y * q, q, q), _fill(const Color(0xFF64775F)));
           }
         }
       }
-      final z = min(min(s.height * .86, 230.0), s.width * .62);
-      drawChessPiece(c, -5, Offset(s.width - z * .98, s.height * .5), z * .86);
-      drawChessPiece(c, 2, Offset(s.width - z * .42, s.height * .56), z);
+      if (s.height > s.width * 1.2) {
+        final z = s.width;
+        drawChessPiece(c, -5, Offset(s.width * .62, s.height * .36), z * 1.05);
+        drawChessPiece(c, 2, Offset(s.width * .38, s.height * .74), z * 1.1);
+      } else {
+        final z = min(min(s.height * .9, 230.0), s.width * .62);
+        drawChessPiece(c, -5, Offset(s.width - z * 1.02, s.height * .5), z);
+        drawChessPiece(c, 2, Offset(s.width - z * .4, s.height * .54), z);
+      }
     case 'checkers':
-      c.drawRect(Offset.zero & s, _fill(const Color(0xFFC0553A)));
+      c.drawRect(Offset.zero & s, _fill(const Color(0xFF9C5A3E)));
       final q = max(s.height / 3, 56.0);
       for (var y = 0; y * q < s.height; y++) {
         for (var x = 0; x * q < s.width + q; x++) {
@@ -913,7 +836,7 @@ void drawLid(Canvas c, Size s, String game) {
         drawStone(c, Offset(s.width - (x + .5) * q, (y + .5) * q), r, w, k);
       }
     case 'land':
-      c.drawRect(Offset.zero & s, _fill(const Color(0xFF7FB58A)));
+      c.drawRect(Offset.zero & s, _fill(const Color(0xFF8E9E74)));
       final w = min(max(s.height / 3.1, 52.0), s.width * .36);
       c.save();
       c.translate(s.width - w * 1.62, s.height * .52);
@@ -935,7 +858,7 @@ void drawLid(Canvas c, Size s, String game) {
     case 'vault':
       drawVaultLid(c, s);
     case 'words':
-      c.drawRect(Offset.zero & s, _fill(const Color(0xFF5B4B8A)));
+      c.drawRect(Offset.zero & s, _fill(const Color(0xFF5C5376)));
       final h = min(max(s.height / 3.4, 46.0), s.width * .31), w = h * 1.55, gap = h * .14;
       final cards = app.turkish
           ? const [
@@ -1024,7 +947,9 @@ class ColonyPainter extends CustomPainter {
   }
 
   @override
-  void paint(Canvas c, Size s) {
+  void paint(Canvas c, Size s) => Retro.paint(c, s, _paint, facets: .3);
+
+  void _paint(Canvas c, Size s) {
     final t = g.island;
     final k = scaleFor(s, t);
     Offset v(int i) => spot(s, t, 'corner', i);
@@ -1034,7 +959,7 @@ class ColonyPainter extends CustomPainter {
       c.drawCircle(h(i), k * _sea, _fill(kSea));
     }
     for (var i = 0; i < hexes; i++) {
-      c.drawPath(hexPath(h(i), k * 1.12), _fill(const Color(0xFF6FB9CF)));
+      c.drawPath(hexPath(h(i), k * 1.12), _fill(const Color(0xFF78B3B2)));
     }
     for (final e in g.harbors.entries) {
       final a = v(t.edges[e.key][0]), b = v(t.edges[e.key][1]);

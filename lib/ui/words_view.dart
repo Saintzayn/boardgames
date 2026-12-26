@@ -184,7 +184,7 @@ class _WordsViewState extends State<WordsView> {
           duration: const Duration(milliseconds: 250),
           decoration: BoxDecoration(
             color: face,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: cut(9),
             border: Border.all(
               color: picked ? kSun : (color != null && !open ? color : Colors.transparent),
               width: picked ? 4 : 2.5,
@@ -225,7 +225,7 @@ class _WordsViewState extends State<WordsView> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            color: Color(0xFF4A6166), fontSize: 11, fontWeight: FontWeight.w600),
+                            color: Color(0xFF5E5340), fontSize: 11, fontWeight: FontWeight.w600),
                       ),
                     ),
                 ],
@@ -241,7 +241,7 @@ class _WordsViewState extends State<WordsView> {
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
         decoration: BoxDecoration(
           color: kOwnerColors[t].withValues(alpha: active ? 1 : .38),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: cut(12),
           border: Border.all(color: active ? kPaper : Colors.transparent, width: 2),
         ),
         child: Row(
@@ -341,7 +341,7 @@ class _WordsViewState extends State<WordsView> {
     return [
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(color: kPaper, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: kPaper, borderRadius: cut(12)),
         child: Row(
           children: [
             Expanded(
@@ -422,7 +422,7 @@ class _ClueLog extends StatelessWidget {
   final HiddenWordsGame g;
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(color: kTableDeep, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: kTableDeep, borderRadius: cut(12)),
         child: g.log.isEmpty
             ? Center(
                 child: Text(
@@ -468,7 +468,7 @@ class _ClueLog extends StatelessWidget {
                                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                     decoration: BoxDecoration(
                                       color: kOwnerColors[(w as List)[1] as int],
-                                      borderRadius: BorderRadius.circular(6),
+                                      borderRadius: cut(6),
                                     ),
                                     child: Text(
                                       g.words[w[0] as int],

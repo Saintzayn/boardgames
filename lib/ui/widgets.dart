@@ -23,7 +23,8 @@ class OptionTile extends StatelessWidget {
         opacity: onTap == null ? .5 : 1,
         child: Material(
           color: kTile,
-          borderRadius: BorderRadius.circular(14),
+          shape:
+              const BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(8)), side: kBronze),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -34,7 +35,7 @@ class OptionTile extends StatelessWidget {
                   Container(
                     width: 46,
                     height: 46,
-                    decoration: BoxDecoration(color: kSun, borderRadius: BorderRadius.circular(11)),
+                    decoration: BoxDecoration(color: kSun, borderRadius: cut(11)),
                     child: Icon(icon, color: kInk, size: 25),
                   ),
                   const SizedBox(width: 14),
@@ -75,7 +76,7 @@ class ChoiceBar<T> extends StatelessWidget {
               long && entries.length > 3 && b.maxWidth < 620 ? (b.maxWidth < 330 ? 2 : 3) : entries.length;
           return Container(
             padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(color: kTableDeep, borderRadius: BorderRadius.circular(13)),
+            decoration: BoxDecoration(color: kTableDeep, borderRadius: cut(13)),
             child: Column(
               children: [
                 for (var i = 0; i < entries.length; i += perRow)
@@ -91,7 +92,7 @@ class ChoiceBar<T> extends StatelessWidget {
         button: true,
         child: Material(
           color: e.key == value ? kSun : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: cut(10),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: () => onChanged(e.key),
@@ -176,7 +177,8 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder, {String? ar
       builder: (c) => Dialog(
         backgroundColor: kPanel,
         clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape:
+            const BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(12)), side: kBronze),
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 500), child: body(c)),
       ),
     );

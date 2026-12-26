@@ -7,6 +7,7 @@ import '../net/session.dart';
 import 'app_state.dart';
 import 'art.dart';
 import 'match.dart';
+import 'retro.dart';
 import 'theme.dart';
 import 'vault_art.dart';
 import 'widgets.dart';
@@ -193,13 +194,15 @@ class VaultCard extends StatelessWidget {
           };
     final w = width;
     return Opacity(
-      opacity: lit ? 1 : .55,
+      opacity: lit ? 1 : .72,
       child: Semantics(
         button: onTap != null,
         label: door ? doorName(card) : lootName(card),
         child: Material(
-          color: kPaper,
-          borderRadius: BorderRadius.circular(w * .1),
+          color: Color.lerp(col, const Color(0xFF262230), .8),
+          shape: BeveledRectangleBorder(
+              borderRadius: BorderRadius.circular(w * .07),
+              side: BorderSide(color: Color.lerp(col, kSun, .3)!, width: max(1.5, w * .022))),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -211,11 +214,25 @@ class VaultCard extends StatelessWidget {
                   Expanded(
                     child: Stack(
                       children: [
-                        Positioned.fill(child: ColoredBox(color: col)),
+                        Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: RadialGradient(
+                                radius: .75,
+                                colors: [
+                                  Color.lerp(col, kPaper, .3)!,
+                                  col,
+                                  Color.lerp(col, const Color(0xFF262230), .55)!,
+                                ],
+                                stops: const [0, .5, 1],
+                              ),
+                            ),
+                          ),
+                        ),
                         Positioned.fill(
                           child: Drawing((door, card, w), (c, s) {
                             final o = s.center(Offset.zero);
-                            c.drawCircle(o, s.shortestSide * .46, Paint()..color = const Color(0x2EFFFFFF));
+
                             final z = s.shortestSide * .84;
                             door ? drawDoorCard(c, card, o, z) : drawLootArt(c, card, o, z);
                           }),
@@ -226,8 +243,7 @@ class VaultCard extends StatelessWidget {
                             top: w * .05,
                             child: Container(
                               padding: EdgeInsets.symmetric(horizontal: w * .06, vertical: w * .02),
-                              decoration:
-                                  BoxDecoration(color: kSun, borderRadius: BorderRadius.circular(w * .07)),
+                              decoration: BoxDecoration(color: kSun, borderRadius: cut(w * .07)),
                               child: Text(badge,
                                   style: TextStyle(
                                       color: kInk,
@@ -251,7 +267,7 @@ class VaultCard extends StatelessWidget {
                             textAlign: TextAlign.center,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                color: kInk, fontWeight: FontWeight.w600, fontSize: w * .145, height: 1.1),
+                                color: kPaper, fontWeight: FontWeight.w600, fontSize: w * .145, height: 1.1),
                           ),
                         ),
                       ),
@@ -259,16 +275,16 @@ class VaultCard extends StatelessWidget {
                   if (w >= 56)
                     Container(
                       height: w * .2,
-                      color: const Color(0xFFDDD8C6),
+                      color: const Color(0x40000000),
                       child: Center(
                         child: FittedBox(
                           child: Row(
                             children: [
                               for (final (icon, text) in _facts(door, card)) ...[
-                                Icon(icon, size: w * .14, color: const Color(0xFF4A5B60)),
+                                Icon(icon, size: w * .14, color: kSoft),
                                 Text(' $text ',
                                     style: TextStyle(
-                                        color: kInk,
+                                        color: kPaper,
                                         fontWeight: FontWeight.w800,
                                         fontSize: w * .13,
                                         height: 1)),
@@ -347,44 +363,50 @@ class _VaultViewState extends State<VaultView> {
         );
         final table = CustomPaint(
           painter: const _TablePainter(),
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(low ? 8 : 12, low ? 6 : 10, low ? 8 : 12, low ? 6 : 10),
-            child: Column(
-              children: [
-                if (g.phase != 'hero') ...[_LevelPath(g), const SizedBox(height: 6)],
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, t) {
-                      final centre = LayoutBuilder(
-                        builder: (context, t) => Center(
-                          child: SingleChildScrollView(
-                            child: ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 620), child: _table(t)),
-                          ),
-                        ),
-                      );
-                      if (g.phase == 'hero') return centre;
-                      // Decks stand at the sides of a big table and below on a phone.
-                      if (t.maxWidth > 600 && t.maxHeight > 330) {
-                        return Row(
-                          children: [
-                            _piles(door: true, w: 78),
-                            const SizedBox(width: 8),
-                            Expanded(child: centre),
-                            const SizedBox(width: 8),
-                            _piles(door: false, w: 78),
-                          ],
-                        );
-                      }
-                      if (t.maxHeight < 270) return centre;
-                      return Column(
-                          children: [Expanded(child: centre), const SizedBox(height: 4), _pileRow()]);
-                    },
-                  ),
+          child: DefaultTextStyle.merge(
+              // Light words need a dark edge on the bright stones.
+              style: const TextStyle(shadows: [
+                Shadow(color: Color(0xE6120E1C), blurRadius: 3),
+                Shadow(color: Color(0xB3120E1C), blurRadius: 7),
+              ]),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(low ? 8 : 12, low ? 6 : 10, low ? 8 : 12, low ? 6 : 10),
+                child: Column(
+                  children: [
+                    if (g.phase != 'hero') ...[_LevelPath(g), const SizedBox(height: 6)],
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, t) {
+                          final centre = LayoutBuilder(
+                            builder: (context, t) => Center(
+                              child: SingleChildScrollView(
+                                child: ConstrainedBox(
+                                    constraints: const BoxConstraints(maxWidth: 620), child: _table(t)),
+                              ),
+                            ),
+                          );
+                          if (g.phase == 'hero') return centre;
+                          // Decks stand at the sides of a big table and below on a phone.
+                          if (t.maxWidth > 600 && t.maxHeight > 330) {
+                            return Row(
+                              children: [
+                                _piles(door: true, w: 78),
+                                const SizedBox(width: 8),
+                                Expanded(child: centre),
+                                const SizedBox(width: 8),
+                                _piles(door: false, w: 78),
+                              ],
+                            );
+                          }
+                          if (t.maxHeight < 270) return centre;
+                          return Column(
+                              children: [Expanded(child: centre), const SizedBox(height: 4), _pileRow()]);
+                        },
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              )),
         );
         if (wide) {
           return Padding(
@@ -501,7 +523,7 @@ class _VaultViewState extends State<VaultView> {
     final ink = active ? kInk : kPaper;
     return Material(
       color: active ? kPaper : kPanel,
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: cut(10),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: g.hero[p] < 0 ? null : () => _showPlayer(p),
@@ -567,8 +589,8 @@ class _VaultViewState extends State<VaultView> {
                               for (final i in g.gear[p])
                                 Container(
                                   margin: const EdgeInsets.only(right: 3),
-                                  decoration: BoxDecoration(
-                                      color: const Color(0xFF3E7F9A), borderRadius: BorderRadius.circular(5)),
+                                  decoration:
+                                      BoxDecoration(color: const Color(0xFF3E7F9A), borderRadius: cut(5)),
                                   child: Drawing(
                                       ('mini', i), (c, s) => drawLootArt(c, i, s.center(Offset.zero), 18),
                                       width: 20),
@@ -683,7 +705,7 @@ class _VaultViewState extends State<VaultView> {
     final ink = by == 2 ? kInk : kPaper;
     return Material(
       color: by >= 0 ? kSeatColors[by] : kTile,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: cut(12),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         key: ValueKey('hero-$h'),
@@ -778,7 +800,7 @@ class _VaultViewState extends State<VaultView> {
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
         decoration: BoxDecoration(
           color: kTableDeep,
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: cut(8),
           border: Border(top: BorderSide(color: ours ? const Color(0xFF55A56B) : kCoral, width: 3)),
         ),
         child: Column(
@@ -808,7 +830,7 @@ class _VaultViewState extends State<VaultView> {
     Widget hero(int p) => Container(
           width: sizes * .92,
           padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(color: kPanel, borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: kPanel, borderRadius: cut(12)),
           child: Column(
             children: [
               HeroIcon(g.hero[p], size: sizes * .72),
@@ -821,7 +843,7 @@ class _VaultViewState extends State<VaultView> {
           ),
         );
     Widget score(int n, bool good) =>
-        Text('$n', style: kDisplay.copyWith(fontSize: 44, color: good ? kSun : kPaper));
+        Text('$n', style: kDisplay.copyWith(fontSize: 42, height: 1.25, color: good ? kSun : kPaper));
     final win = g.winning;
     return Column(
       children: [
@@ -921,8 +943,7 @@ class _VaultViewState extends State<VaultView> {
         ? top < 0
             ? Container(
                 decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(w * .1),
-                    border: Border.all(color: const Color(0xFF6A638C), width: 2)))
+                    borderRadius: cut(w * .1), border: Border.all(color: const Color(0xFF6A638C), width: 2)))
             : door
                 ? VaultCard.door(top, width: w, lit: false)
                 : VaultCard.loot(top, width: w, lit: false)
@@ -953,7 +974,7 @@ class _VaultViewState extends State<VaultView> {
         children: [
           DecoratedBox(
             decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(w * .1),
+                borderRadius: cut(w * .1),
                 boxShadow: const [BoxShadow(color: Color(0xAAE8604C), blurRadius: 12)]),
             child: VaultCard.door(g.guardian, width: w),
           ),
@@ -1017,7 +1038,7 @@ class _VaultViewState extends State<VaultView> {
         padding: const EdgeInsets.all(7),
         decoration: BoxDecoration(
           color: const Color(0xFF3A3650),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: cut(12),
           border: Border.all(color: kSeatColors[p], width: 2),
         ),
         child: FittedBox(
@@ -1059,7 +1080,7 @@ class _VaultViewState extends State<VaultView> {
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 7),
       decoration: BoxDecoration(
         color: const Color(0xFF4A3524),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: cut(12),
         border: Border.all(color: const Color(0xFF8A623C), width: 2),
       ),
       child: Column(
@@ -1361,7 +1382,7 @@ class _VaultViewState extends State<VaultView> {
 class _TablePainter extends CustomPainter {
   const _TablePainter();
   @override
-  void paint(Canvas canvas, Size size) => drawVaultTable(canvas, size);
+  void paint(Canvas canvas, Size size) => Retro.paint(canvas, size, drawVaultTable, facets: .2);
   @override
   bool shouldRepaint(_TablePainter old) => false;
 }
@@ -1377,7 +1398,7 @@ class _EmptySlot extends StatelessWidget {
         height: width * kCardRatio,
         decoration: BoxDecoration(
           color: const Color(0x33000000),
-          borderRadius: BorderRadius.circular(width * .1),
+          borderRadius: cut(width * .1),
           border: Border.all(color: const Color(0xFF6A638C), width: 1.5),
         ),
         child: Column(
@@ -1413,7 +1434,7 @@ class _LevelPath extends StatelessWidget {
                 child: Container(
                   decoration: BoxDecoration(
                     color: Color.lerp(const Color(0xFF5E7F8A), const Color(0xFF8E2F2F), (l - 1) / kTopLevel),
-                    borderRadius: BorderRadius.circular(8),
+                    borderRadius: cut(8),
                   ),
                   child: Stack(
                     children: [
@@ -1464,7 +1485,7 @@ class _Log extends StatelessWidget {
   final VaultGame g;
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(color: kTableDeep, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: kTableDeep, borderRadius: cut(12)),
         child: ListView(
           reverse: true,
           padding: const EdgeInsets.all(12),

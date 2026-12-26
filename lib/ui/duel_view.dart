@@ -9,6 +9,7 @@ import '../net/session.dart';
 import 'app_state.dart';
 import 'art.dart';
 import 'match.dart';
+import 'retro.dart';
 import 'theme.dart';
 
 /// Chess and checkers share this screen: an 8x8 board, two players.
@@ -127,25 +128,25 @@ class _DuelViewState extends State<DuelView> with SingleTickerProviderStateMixin
   }
 
   Future<int?> _askPromotion(int sign) => showDialog<int>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text(tx('Terfi', 'Promote')),
-      content: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final p in const [5, 4, 3, 2])
-            InkWell(
-              onTap: () => Navigator.pop(c, p),
-              child: Drawing(
-                p,
-                (cv, z) => drawChessPiece(cv, p * sign, z.center(Offset.zero), 60),
-                width: 62,
-              ),
-            ),
-        ],
-      ),
-    ),
-  );
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tx('Terfi', 'Promote')),
+          content: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final p in const [5, 4, 3, 2])
+                InkWell(
+                  onTap: () => Navigator.pop(c, p),
+                  child: Drawing(
+                    p,
+                    (cv, z) => drawChessPiece(cv, p * sign, z.center(Offset.zero), 60),
+                    width: 62,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      );
 
   Future<void> _resign() async {
     final yes = await showDialog<bool>(
@@ -162,24 +163,24 @@ class _DuelViewState extends State<DuelView> with SingleTickerProviderStateMixin
   }
 
   String get _reason => switch (_g.reason) {
-    'mate' => tx('Şah mat', 'Checkmate'),
-    'stalemate' => tx('Pat', 'Stalemate'),
-    'resign' => tx('Rakip pes etti', 'Opponent resigned'),
-    'agreed' => tx('Anlaşmayla', 'By agreement'),
-    'repetition' => tx('Aynı konum üç kez tekrarlandı', 'The position repeated three times'),
-    'fifty' => tx('Uzun süre taş alınmadı', 'No progress for too long'),
-    'material' => tx('Kazanmaya yetecek taş kalmadı', 'Not enough pieces to win'),
-    'blocked' => tx('Rakibin hamlesi kalmadı', 'The opponent has no moves'),
-    'captured' => tx('Bütün taşlar yendi', 'Every piece was captured'),
-    _ => '',
-  };
+        'mate' => tx('Şah mat', 'Checkmate'),
+        'stalemate' => tx('Pat', 'Stalemate'),
+        'resign' => tx('Rakip pes etti', 'Opponent resigned'),
+        'agreed' => tx('Anlaşmayla', 'By agreement'),
+        'repetition' => tx('Aynı konum üç kez tekrarlandı', 'The position repeated three times'),
+        'fifty' => tx('Uzun süre taş alınmadı', 'No progress for too long'),
+        'material' => tx('Kazanmaya yetecek taş kalmadı', 'Not enough pieces to win'),
+        'blocked' => tx('Rakibin hamlesi kalmadı', 'The opponent has no moves'),
+        'captured' => tx('Bütün taşlar yendi', 'Every piece was captured'),
+        _ => '',
+      };
 
   Widget _player(int seat) {
     final active = !_g.over && _g.turn == seat;
     final taken = _taken(seat);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(color: active ? kPaper : kPanel, borderRadius: BorderRadius.circular(12)),
+      decoration: BoxDecoration(color: active ? kPaper : kPanel, borderRadius: cut(12)),
       child: Row(
         children: [
           Container(
@@ -294,9 +295,8 @@ class _DuelViewState extends State<DuelView> with SingleTickerProviderStateMixin
               children: [
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: offer != null
-                        ? null
-                        : () => s.send({'a': 'draw'}, as: s.shared ? _g.turn : null),
+                    onPressed:
+                        offer != null ? null : () => s.send({'a': 'draw'}, as: s.shared ? _g.turn : null),
                     child: Text(offer != null ? tx('Önerildi', 'Offered') : tx('Berabere?', 'Draw?')),
                   ),
                 ),
@@ -327,7 +327,7 @@ class _DuelViewState extends State<DuelView> with SingleTickerProviderStateMixin
               _tap(flip ? 63 - sq : sq);
             },
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: cut(8),
               child: CustomPaint(
                 size: Size.square(size),
                 painter: BoardPainter(
@@ -431,7 +431,7 @@ class _Move extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(5, 3, 9, 3),
       decoration: BoxDecoration(
         color: latest ? kTile : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: cut(8),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -457,43 +457,43 @@ class _MoveList extends StatelessWidget {
   final bool chess;
   @override
   Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(color: kTableDeep, borderRadius: BorderRadius.circular(12)),
-    child: moves.isEmpty
-        ? Center(
-            child: Text(
-              tx('Hamleler burada görünecek.', 'Moves will appear here.'),
-              style: const TextStyle(color: kMuted),
-            ),
-          )
-        : ListView(
-            reverse: true,
-            padding: const EdgeInsets.all(10),
-            children: [
-              for (var i = (moves.length - 1) ~/ 2; i >= 0; i--)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 1),
-                  child: Row(
-                    children: [
-                      SizedBox(
-                        width: 34,
-                        child: Text('${i + 1}.', style: const TextStyle(color: kMuted)),
-                      ),
-                      for (final j in [i * 2, i * 2 + 1])
-                        Expanded(
-                          child: j < moves.length
-                              ? FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: _Move(moves[j], chess, j.isEven, latest: j == moves.length - 1),
-                                )
-                              : const SizedBox(),
-                        ),
-                    ],
-                  ),
+        decoration: BoxDecoration(color: kTableDeep, borderRadius: cut(12)),
+        child: moves.isEmpty
+            ? Center(
+                child: Text(
+                  tx('Hamleler burada görünecek.', 'Moves will appear here.'),
+                  style: const TextStyle(color: kMuted),
                 ),
-            ],
-          ),
-  );
+              )
+            : ListView(
+                reverse: true,
+                padding: const EdgeInsets.all(10),
+                children: [
+                  for (var i = (moves.length - 1) ~/ 2; i >= 0; i--)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 1),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 34,
+                            child: Text('${i + 1}.', style: const TextStyle(color: kMuted)),
+                          ),
+                          for (final j in [i * 2, i * 2 + 1])
+                            Expanded(
+                              child: j < moves.length
+                                  ? FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: _Move(moves[j], chess, j.isEven, latest: j == moves.length - 1),
+                                    )
+                                  : const SizedBox(),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+      );
 }
 
 /// Draws an 8x8 board; also used by the rules lessons.
@@ -521,16 +521,28 @@ class BoardPainter extends CustomPainter {
   final Animation<double> slide;
 
   @override
-  void paint(Canvas c, Size size) {
+  void paint(Canvas c, Size size) => Retro.paint(c, size, _paint, facets: .3);
+
+  void _paint(Canvas c, Size size) {
     final q = size.width / 8;
     int at(int i) => flip ? 63 - i : i;
     Offset mid(int sq) => Offset((at(sq) % 8 + .5) * q, (at(sq) ~/ 8 + .5) * q);
     Rect cell(int sq) => Rect.fromCenter(center: mid(sq), width: q, height: q);
-    final light = Paint()..color = chess ? const Color(0xFFEDE6D0) : const Color(0xFFF0DDB8);
-    final dark = Paint()..color = chess ? const Color(0xFF5E8A7B) : const Color(0xFFB0573A);
+    final light = Paint()..color = chess ? const Color(0xFFDDD0AC) : const Color(0xFFE3CC9F);
+    final dark = Paint()..color = chess ? const Color(0xFF6D8068) : const Color(0xFF9C5A3E);
     c.drawRect(Offset.zero & size, light);
     for (var i = 0; i < 64; i++) {
       if ((i ~/ 8 + i % 8).isOdd) c.drawRect(cell(i), dark);
+    }
+    // Every square is a tile with chamfered edges.
+    for (var i = 0; i < 64; i++) {
+      final r = cell(i), e = q * .055;
+      final n = r.deflate(e);
+      void side(List<Offset> p, Color col) => c.drawPath(Path()..addPolygon(p, true), Paint()..color = col);
+      side([r.topLeft, r.topRight, n.topRight, n.topLeft], const Color(0x40FFF6DC));
+      side([r.topLeft, n.topLeft, n.bottomLeft, r.bottomLeft], const Color(0x26FFF6DC));
+      side([r.topRight, r.bottomRight, n.bottomRight, n.topRight], const Color(0x2E1C1226));
+      side([r.bottomLeft, n.bottomLeft, n.bottomRight, r.bottomRight], const Color(0x471C1226));
     }
     final glow = Paint()..color = kSun.withValues(alpha: .45);
     if (last != null) {
@@ -543,13 +555,13 @@ class BoardPainter extends CustomPainter {
     }
     if (chess) {
       for (var i = 0; i < 8; i++) {
-        final col = i.isEven ? const Color(0xFF5E8A7B) : const Color(0xFFEDE6D0);
+        final col = i.isEven ? const Color(0xFF6D8068) : const Color(0xFFDDD0AC);
         drawText(
           c,
           'abcdefgh'[flip ? 7 - i : i],
           Offset((i + .9) * q, size.height - q * .11),
           q * .17,
-          i.isEven ? const Color(0xFFEDE6D0) : const Color(0xFF5E8A7B),
+          i.isEven ? const Color(0xFFDDD0AC) : const Color(0xFF6D8068),
         );
         drawText(c, '${flip ? i + 1 : 8 - i}', Offset(q * .09, (i + .13) * q), q * .17, col);
       }

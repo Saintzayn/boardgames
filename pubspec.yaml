@@ -27,10 +27,7 @@ flutter:
           weight: 600
         - asset: assets/fonts/Figtree-ExtraBold.ttf
           weight: 800
-    - family: Bricolage
+    - family: Texturina
       fonts:
-        - asset: assets/fonts/Bricolage-ExtraBold.ttf
-          weight: 800
-    - family: Pieces
-      fonts:
-        - asset: assets/fonts/Pieces.ttf
+        - asset: assets/fonts/Texturina-Bold.ttf
+          weight: 700

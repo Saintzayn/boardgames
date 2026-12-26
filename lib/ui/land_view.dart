@@ -9,6 +9,7 @@ import '../net/session.dart';
 import 'app_state.dart';
 import 'art.dart';
 import 'match.dart';
+import 'retro.dart';
 import 'theme.dart';
 import 'widgets.dart';
 
@@ -281,7 +282,7 @@ class _LandViewState extends State<LandView> {
       opacity: g.out[p] ? .45 : 1,
       child: Material(
         color: active ? kPaper : kPanel,
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: cut(10),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => _showDeeds(p),
@@ -379,7 +380,7 @@ class _LandViewState extends State<LandView> {
           Text(
             tx('Tur ${min(g.round, kLastRound)}/$kLastRound',
                 'Round ${min(g.round, kLastRound)}/$kLastRound'),
-            style: const TextStyle(color: Color(0xFF4A6166), fontWeight: FontWeight.w600),
+            style: const TextStyle(color: Color(0xFF5E5340), fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 10),
           if (g.dice != null)
@@ -411,7 +412,7 @@ class _LandViewState extends State<LandView> {
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: kSun, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: kSun, borderRadius: cut(10)),
                 child: Text(
                   chanceText(g.card!),
                   textAlign: TextAlign.center,
@@ -574,7 +575,7 @@ class _LandViewState extends State<LandView> {
       label: pieceName(i),
       child: Material(
         color: by >= 0 ? kSeatColors[by] : kTile,
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: cut(11),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           key: ValueKey('piece-$i'),
@@ -696,7 +697,7 @@ class _LandViewState extends State<LandView> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: kTableDeep,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: cut(12),
         border: Border.all(color: kSun, width: 1.5),
       ),
       child: Column(
@@ -751,11 +752,7 @@ class _InkDie extends StatelessWidget {
   const _InkDie(this.value);
   final int value;
   @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(11), border: Border.all(color: kInk, width: 1.5)),
-        child: Die(value, size: 48),
-      );
+  Widget build(BuildContext context) => Die(value, size: 52);
 }
 
 /// The colour (or symbol) of a property.
@@ -769,7 +766,7 @@ class _Strip extends StatelessWidget {
         ? Container(
             width: 18,
             height: 18,
-            decoration: BoxDecoration(color: kGroupColors[q.group], borderRadius: BorderRadius.circular(4)),
+            decoration: BoxDecoration(color: kGroupColors[q.group], borderRadius: cut(4)),
           )
         : Icon(q.kind == SquareKind.station ? Icons.train : (isPower(sq) ? Icons.bolt : Icons.water_drop),
             size: 18);
@@ -800,7 +797,7 @@ class _Deed extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: cut(12),
         border: Border.all(color: kInk, width: 1.5),
       ),
       child: Column(
@@ -900,7 +897,7 @@ class _Deeds extends StatelessWidget {
                 Container(
                   margin: const EdgeInsets.only(bottom: 8),
                   padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
-                  decoration: BoxDecoration(color: kTile, borderRadius: BorderRadius.circular(11)),
+                  decoration: BoxDecoration(color: kTile, borderRadius: cut(11)),
                   child: Row(
                     children: [
                       _Strip(sq),
@@ -1013,7 +1010,7 @@ class _TradeFormState extends State<_TradeForm> {
         for (final sq in own)
           Material(
             color: chosen.contains(sq) ? kSun : kTile,
-            borderRadius: BorderRadius.circular(9),
+            borderRadius: cut(9),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: () => setState(() => chosen.contains(sq) ? chosen.remove(sq) : chosen.add(sq)),
@@ -1111,7 +1108,7 @@ class _Log extends StatelessWidget {
   final LandGame g;
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(color: kTableDeep, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: kTableDeep, borderRadius: cut(12)),
         child: ListView(
           reverse: true,
           padding: const EdgeInsets.all(12),
@@ -1171,7 +1168,10 @@ class LandPainter extends CustomPainter {
   }
 
   @override
-  void paint(Canvas c, Size s) => drawLandBoard(c, s, g, shown, open);
+  void paint(Canvas c, Size s) {
+    Retro.paint(c, s, (c, s) => drawLandBoard(c, s, g, shown, open));
+    Retro.paint(c, s, (c, s) => drawLandTokens(c, s, g, shown), facets: 0);
+  }
 
   @override
   bool shouldRepaint(LandPainter old) => true;

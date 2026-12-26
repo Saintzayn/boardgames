@@ -1,18 +1,24 @@
 import 'package:flutter/material.dart';
 
-const Color kTable = Color(0xFF16333A);
-const Color kTableDeep = Color(0xFF0F262C);
-const Color kPanel = Color(0xFF21454D);
-const Color kLine = Color(0xFF3A6069);
-const Color kPaper = Color(0xFFF3F1E7);
-const Color kInk = Color(0xFF14272C);
-const Color kMuted = Color(0xFFA9C2C4);
+const Color kTable = Color(0xFF2C3536);
+const Color kTableDeep = Color(0xFF20282A);
+const Color kPanel = Color(0xFF3B4846);
+const Color kLine = Color(0xFF8C7A52);
+const Color kPaper = Color(0xFFEFE4C8);
+const Color kInk = Color(0xFF231C20);
+const Color kMuted = Color(0xFFBDB89C);
 
 /// Menu tiles, and the softer text that is readable on them.
-const Color kTile = Color(0xFF2D5660);
-const Color kSoft = Color(0xFFBBD0D1);
-const Color kSun = Color(0xFFF6B93B);
-const Color kCoral = Color(0xFFE8604C);
+const Color kTile = Color(0xFF4B5B55);
+const Color kSoft = Color(0xFFDAD3B6);
+const Color kSun = Color(0xFFE5AE42);
+const Color kCoral = Color(0xFFD9614A);
+
+/// Everything is cut from stone and board: corners are barely rounded.
+BorderRadius cut(double r) => BorderRadius.circular(r > 40 ? r : r.clamp(0, 4).toDouble());
+
+/// The bronze rim around panels and tiles.
+const BorderSide kBronze = BorderSide(color: kLine, width: 2);
 
 const List<Color> kSeatColors = [
   Color(0xFFD8433B),
@@ -24,11 +30,13 @@ const List<Color> kSeatColors = [
 ];
 
 const TextStyle kDisplay = TextStyle(
-  fontFamily: 'Bricolage',
-  fontWeight: FontWeight.w800,
+  fontFamily: 'Texturina',
+  fontFamilyFallback: ['Figtree'],
+  fontWeight: FontWeight.w700,
   color: kPaper,
   height: 1.05,
-  letterSpacing: -0.5,
+  letterSpacing: 0,
+  fontFeatures: [FontFeature.liningFigures()],
 );
 
 ThemeData buildTheme() {
@@ -41,8 +49,13 @@ ThemeData buildTheme() {
     outline: kLine,
     error: kCoral,
   );
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(10));
-  const label = TextStyle(fontFamily: 'Figtree', fontWeight: FontWeight.w600, fontSize: 15);
+  const shape = BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(6)));
+  const label = TextStyle(
+      fontFamily: 'Texturina',
+      fontFamilyFallback: ['Figtree'],
+      fontWeight: FontWeight.w700,
+      fontSize: 16,
+      fontFeatures: [FontFeature.liningFigures()]);
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
@@ -52,11 +65,12 @@ ThemeData buildTheme() {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         shape: shape,
+        side: const BorderSide(color: Color(0xFFFFDD8F), width: 1.5),
         minimumSize: const Size(48, 46),
         padding: const EdgeInsets.symmetric(horizontal: 18),
         textStyle: label,
-        disabledBackgroundColor: const Color(0xFF2B525B),
-        disabledForegroundColor: const Color(0xFF7E9CA0),
+        disabledBackgroundColor: const Color(0xFF46524F),
+        disabledForegroundColor: const Color(0xFF9A9A86),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -78,23 +92,24 @@ ThemeData buildTheme() {
       hintStyle: const TextStyle(color: kMuted),
       labelStyle: const TextStyle(color: kMuted),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: cut(10),
         borderSide: const BorderSide(color: kLine),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: cut(10),
         borderSide: const BorderSide(color: kSun, width: 2),
       ),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+      border: OutlineInputBorder(borderRadius: cut(10)),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: kPanel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: const BeveledRectangleBorder(borderRadius: BorderRadius.all(Radius.circular(10)), side: kBronze),
       titleTextStyle: kDisplay.copyWith(fontSize: 24),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
       backgroundColor: kPanel,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      shape: BeveledRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(12)), side: kBronze),
     ),
     snackBarTheme: const SnackBarThemeData(
       backgroundColor: kPaper,

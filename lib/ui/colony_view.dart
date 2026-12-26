@@ -11,31 +11,31 @@ import 'theme.dart';
 import 'widgets.dart';
 
 String resourceName(int r) => switch (r) {
-  0 => tx('odun', 'wood'),
-  1 => tx('tuğla', 'brick'),
-  2 => tx('koyun', 'sheep'),
-  3 => tx('buğday', 'wheat'),
-  _ => tx('maden', 'ore'),
-};
+      0 => tx('odun', 'wood'),
+      1 => tx('tuğla', 'brick'),
+      2 => tx('koyun', 'sheep'),
+      3 => tx('buğday', 'wheat'),
+      _ => tx('maden', 'ore'),
+    };
 
 String cardName(int c) => switch (c) {
-  kKnight => tx('Şövalye', 'Knight'),
-  kPoint => tx('Zafer puanı', 'Victory point'),
-  kRoads => tx('Yol yapımı', 'Road building'),
-  kPlenty => tx('Bolluk', 'Year of plenty'),
-  _ => tx('Tekel', 'Monopoly'),
-};
+      kKnight => tx('Şövalye', 'Knight'),
+      kPoint => tx('Zafer puanı', 'Victory point'),
+      kRoads => tx('Yol yapımı', 'Road building'),
+      kPlenty => tx('Bolluk', 'Year of plenty'),
+      _ => tx('Tekel', 'Monopoly'),
+    };
 
 String cardText(int c) => switch (c) {
-  kKnight => tx('Haydudu taşı ve bir kart çal.', 'Move the robber and steal a card.'),
-  kPoint => tx('1 puan. Kendiliğinden sayılır.', '1 point. Counts by itself.'),
-  kRoads => tx('Bedava 2 yol yap.', 'Build 2 roads for free.'),
-  kPlenty => tx('Bankadan istediğin 2 kaynağı al.', 'Take any 2 resources from the bank.'),
-  _ => tx(
-    'Bir kaynağı seç; herkes elindekini sana verir.',
-    'Name a resource; everyone gives you all of theirs.',
-  ),
-};
+      kKnight => tx('Haydudu taşı ve bir kart çal.', 'Move the robber and steal a card.'),
+      kPoint => tx('1 puan. Kendiliğinden sayılır.', '1 point. Counts by itself.'),
+      kRoads => tx('Bedava 2 yol yap.', 'Build 2 roads for free.'),
+      kPlenty => tx('Bankadan istediğin 2 kaynağı al.', 'Take any 2 resources from the bank.'),
+      _ => tx(
+          'Bir kaynağı seç; herkes elindekini sana verir.',
+          'Name a resource; everyone gives you all of theirs.',
+        ),
+    };
 
 class ColonyView extends StatefulWidget {
   const ColonyView(this.session, {super.key});
@@ -69,22 +69,22 @@ class _ColonyViewState extends State<ColonyView> {
   }
 
   String get _spotKind => switch (_mode) {
-    'settle' || 'city' => 'corner',
-    'road' => 'edge',
-    'robber' => 'hex',
-    _ => '',
-  };
+        'settle' || 'city' => 'corner',
+        'road' => 'edge',
+        'robber' => 'hex',
+        _ => '',
+      };
 
   List<int> get _spots => switch (_mode) {
-    'settle' => g.settlementSpots(me),
-    'city' => g.citySpots(me),
-    'road' => g.roadSpots(me),
-    'robber' => [
-      for (var h = 0; h < g.terrain.length; h++)
-        if (h != g.robber) h,
-    ],
-    _ => const [],
-  };
+        'settle' => g.settlementSpots(me),
+        'city' => g.citySpots(me),
+        'road' => g.roadSpots(me),
+        'robber' => [
+            for (var h = 0; h < g.terrain.length; h++)
+              if (h != g.robber) h,
+          ],
+        _ => const [],
+      };
 
   void _send(Map<String, dynamic> m, {int? as}) => s.send(m, as: as);
 
@@ -272,21 +272,21 @@ class _ColonyViewState extends State<ColonyView> {
   }
 
   Widget _board() => LayoutBuilder(
-    builder: (context, b) {
-      final size = b.biggest;
-      return InteractiveViewer(
-        maxScale: 3,
-        child: GestureDetector(
-          key: const ValueKey('colony-board'),
-          onTapUp: (d) => _tapBoard(d.localPosition, size),
-          child: CustomPaint(
-            size: size,
-            painter: ColonyPainter(g, _spotKind, _spots, _picked, me >= 0 ? kSeatColors[me] : kPaper),
-          ),
-        ),
+        builder: (context, b) {
+          final size = b.biggest;
+          return InteractiveViewer(
+            maxScale: 3,
+            child: GestureDetector(
+              key: const ValueKey('colony-board'),
+              onTapUp: (d) => _tapBoard(d.localPosition, size),
+              child: CustomPaint(
+                size: size,
+                painter: ColonyPainter(g, _spotKind, _spots, _picked, me >= 0 ? kSeatColors[me] : kPaper),
+              ),
+            ),
+          );
+        },
       );
-    },
-  );
 
   /// Everyone side by side, on two lines when there are many.
   Widget _strip(bool small) {
@@ -311,23 +311,23 @@ class _ColonyViewState extends State<ColonyView> {
     final ink = active ? kInk : kPaper;
     final points = g.points(p);
     Widget stat(IconData i, String v, String tip, {bool lit = false}) => Tooltip(
-      message: tip,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(i, size: 14, color: lit ? (active ? const Color(0xFFA85F00) : kSun) : ink),
-          const SizedBox(width: 2),
-          Text(
-            v,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-              color: lit ? (active ? const Color(0xFFA85F00) : kSun) : ink,
-            ),
+          message: tip,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(i, size: 14, color: lit ? (active ? const Color(0xFFA85F00) : kSun) : ink),
+              const SizedBox(width: 2),
+              Text(
+                v,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
+                  color: lit ? (active ? const Color(0xFFA85F00) : kSun) : ink,
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        );
     final stats = [
       stat(Icons.style, '${g.handSizes[p]}', tx('Kaynak kartı', 'Resource cards')),
       stat(Icons.auto_awesome, '${g.cardSizes[p]}', tx('Gelişim kartı', 'Development cards')),
@@ -335,7 +335,7 @@ class _ColonyViewState extends State<ColonyView> {
       stat(Icons.route, '${g.roadLength(p)}', tx('En uzun yolu', 'Longest road'), lit: g.longestRoad == p),
     ];
     return ClipRRect(
-      borderRadius: BorderRadius.circular(10),
+      borderRadius: cut(10),
       child: Container(
         padding: EdgeInsets.symmetric(horizontal: small ? 7 : 10, vertical: 7),
         decoration: BoxDecoration(
@@ -416,16 +416,15 @@ class _ColonyViewState extends State<ColonyView> {
         : switch (_mode) {
             'settle' => tx('Köy için bir köşe seç', 'Pick a corner for your settlement'),
             'city' => tx('Şehre dönüşecek köyü seç', 'Pick a settlement to upgrade'),
-            'road' =>
-              g.freeRoads > 0
-                  ? tx('Bedava yol: ${g.freeRoads} kaldı', 'Free roads left: ${g.freeRoads}')
-                  : tx('Yol için bir kenar seç', 'Pick an edge for your road'),
+            'road' => g.freeRoads > 0
+                ? tx('Bedava yol: ${g.freeRoads} kaldı', 'Free roads left: ${g.freeRoads}')
+                : tx('Yol için bir kenar seç', 'Pick an edge for your road'),
             'robber' => tx('Haydudu taşı', 'Move the robber'),
             _ => switch (g.phase) {
-              'discard' => tx('${g.discards[me]} kart at', 'Discard ${g.discards[me]} cards'),
-              'roll' => tx('Sıra sende', 'Your turn'),
-              _ => tx('İnşa et, takas yap ya da turu bitir', 'Build, trade, or end your turn'),
-            },
+                'discard' => tx('${g.discards[me]} kart at', 'Discard ${g.discards[me]} cards'),
+                'roll' => tx('Sıra sende', 'Your turn'),
+                _ => tx('İnşa et, takas yap ya da turu bitir', 'Build, trade, or end your turn'),
+              },
           };
     return Row(
       children: [
@@ -452,7 +451,7 @@ class _ColonyViewState extends State<ColonyView> {
               message: resourceName(r),
               child: Material(
                 color: kTerrain[r],
-                borderRadius: BorderRadius.circular(9),
+                borderRadius: cut(9),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   key: ValueKey('hand-$r'),
@@ -497,8 +496,8 @@ class _ColonyViewState extends State<ColonyView> {
             left == 0
                 ? tx('Kartları at', 'Discard')
                 : left > 0
-                ? tx('$left kart daha seç', 'Pick $left more')
-                : tx('${-left} kart fazla', '${-left} too many'),
+                    ? tx('$left kart daha seç', 'Pick $left more')
+                    : tx('${-left} kart fazla', '${-left} too many'),
           ),
         ),
       ];
@@ -613,18 +612,18 @@ class _ColonyViewState extends State<ColonyView> {
         opacity: ok ? 1 : .5,
         child: Material(
           color: kPaper,
-          borderRadius: BorderRadius.circular(9),
+          borderRadius: cut(9),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: ValueKey('build-$kind'),
             onTap: !ok
                 ? null
                 : kind == 'buy'
-                ? () => _send({'a': 'buy'})
-                : () => setState(() {
-                    _build = kind;
-                    _picked = null;
-                  }),
+                    ? () => _send({'a': 'buy'})
+                    : () => setState(() {
+                          _build = kind;
+                          _picked = null;
+                        }),
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 3),
               child: Column(
@@ -650,7 +649,7 @@ class _ColonyViewState extends State<ColonyView> {
                   const SizedBox(height: 3),
                   Text(
                     tx('$left kaldı', '$left left'),
-                    style: const TextStyle(color: Color(0xFF4A6166), fontSize: 12),
+                    style: const TextStyle(color: Color(0xFF5E5340), fontSize: 12),
                   ),
                 ],
               ),
@@ -672,7 +671,7 @@ class _ColonyViewState extends State<ColonyView> {
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: kTableDeep,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: cut(12),
         border: Border.all(color: kSun, width: 1.5),
       ),
       child: Column(
@@ -766,55 +765,55 @@ class _ColonyViewState extends State<ColonyView> {
   }
 
   void _showCards() => showPanel<void>(context, (c) {
-    final cards = g.cards[me]!;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text(tx('Kartlarım', 'My cards'), style: kDisplay.copyWith(fontSize: 26)),
-        const SizedBox(height: 10),
-        for (var k = 0; k < 5; k++)
-          if (cards[k] > 0)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${cardName(k)}${cards[k] > 1 ? ' ×${cards[k]}' : ''}',
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+        final cards = g.cards[me]!;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tx('Kartlarım', 'My cards'), style: kDisplay.copyWith(fontSize: 26)),
+            const SizedBox(height: 10),
+            for (var k = 0; k < 5; k++)
+              if (cards[k] > 0)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${cardName(k)}${cards[k] > 1 ? ' ×${cards[k]}' : ''}',
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+                            ),
+                            Text(cardText(k), style: const TextStyle(color: kMuted)),
+                          ],
                         ),
-                        Text(cardText(k), style: const TextStyle(color: kMuted)),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: 10),
+                      if (k != kPoint)
+                        FilledButton(
+                          onPressed: !mine || !g.canPlayCard(k)
+                              ? null
+                              : () {
+                                  Navigator.pop(c);
+                                  _playCard(k);
+                                },
+                          child: Text(tx('Oyna', 'Play')),
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  if (k != kPoint)
-                    FilledButton(
-                      onPressed: !mine || !g.canPlayCard(k)
-                          ? null
-                          : () {
-                              Navigator.pop(c);
-                              _playCard(k);
-                            },
-                      child: Text(tx('Oyna', 'Play')),
-                    ),
-                ],
+                ),
+            const SizedBox(height: 6),
+            Text(
+              tx(
+                'Turda bir kart oynanır. Yeni alınan kart sonraki turda oynanır.',
+                'One card per turn. A new card can be played from your next turn.',
               ),
+              style: const TextStyle(color: kMuted, fontSize: 13),
             ),
-        const SizedBox(height: 6),
-        Text(
-          tx(
-            'Turda bir kart oynanır. Yeni alınan kart sonraki turda oynanır.',
-            'One card per turn. A new card can be played from your next turn.',
-          ),
-          style: const TextStyle(color: kMuted, fontSize: 13),
-        ),
-      ],
-    );
-  });
+          ],
+        );
+      });
 
   Future<void> _playCard(int k) async {
     switch (k) {
@@ -845,20 +844,20 @@ class _ColonyViewState extends State<ColonyView> {
   }
 
   void _showTrade() => showPanel<void>(
-    context,
-    (c) => _TradePanel(
-      game: g,
-      seat: me,
-      onBank: (give, get) {
-        Navigator.pop(c);
-        _send({'a': 'bank', 'give': give, 'get': get});
-      },
-      onOffer: (give, get) {
-        Navigator.pop(c);
-        _send({'a': 'offer', 'give': give, 'get': get});
-      },
-    ),
-  );
+        context,
+        (c) => _TradePanel(
+          game: g,
+          seat: me,
+          onBank: (give, get) {
+            Navigator.pop(c);
+            _send({'a': 'bank', 'give': give, 'get': get});
+          },
+          onOffer: (give, get) {
+            Navigator.pop(c);
+            _send({'a': 'offer', 'give': give, 'get': get});
+          },
+        ),
+      );
 }
 
 class _Hint extends StatelessWidget {
@@ -867,9 +866,9 @@ class _Hint extends StatelessWidget {
   final bool strong;
   @override
   Widget build(BuildContext context) => Text(
-    text,
-    style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: strong ? kSun : kMuted),
-  );
+        text,
+        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: strong ? kSun : kMuted),
+      );
 }
 
 class _Dot extends StatelessWidget {
@@ -877,10 +876,10 @@ class _Dot extends StatelessWidget {
   final int seat;
   @override
   Widget build(BuildContext context) => Container(
-    width: 14,
-    height: 14,
-    decoration: BoxDecoration(color: kSeatColors[seat], shape: BoxShape.circle),
-  );
+        width: 14,
+        height: 14,
+        decoration: BoxDecoration(color: kSeatColors[seat], shape: BoxShape.circle),
+      );
 }
 
 class _Bundle extends StatelessWidget {
@@ -888,28 +887,28 @@ class _Bundle extends StatelessWidget {
   final List<int> r;
   @override
   Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    spacing: 5,
-    children: [
-      for (var i = 0; i < 5; i++)
-        if (r[i] > 0)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            decoration: BoxDecoration(color: kTerrain[i], borderRadius: BorderRadius.circular(7)),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '${r[i]}',
-                  style: const TextStyle(color: kInk, fontWeight: FontWeight.w800),
+        mainAxisSize: MainAxisSize.min,
+        spacing: 5,
+        children: [
+          for (var i = 0; i < 5; i++)
+            if (r[i] > 0)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                decoration: BoxDecoration(color: kTerrain[i], borderRadius: cut(7)),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${r[i]}',
+                      style: const TextStyle(color: kInk, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(width: 3),
+                    ResourceIcon(i, size: 18),
+                  ],
                 ),
-                const SizedBox(width: 3),
-                ResourceIcon(i, size: 18),
-              ],
-            ),
-          ),
-    ],
-  );
+              ),
+        ],
+      );
 }
 
 /// One resource with minus and plus buttons.
@@ -921,41 +920,41 @@ class _Stepper extends StatelessWidget {
   final ValueChanged<int> onChanged;
   @override
   Widget build(BuildContext context) => Expanded(
-    child: Column(
-      children: [
-        Material(
-          color: kTerrain[resource],
-          borderRadius: BorderRadius.circular(9),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: value < max ? () => onChanged(value + 1) : null,
-            child: Opacity(
-              opacity: max == 0 ? .4 : 1,
-              child: SizedBox(
-                width: double.infinity,
-                height: 62,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    ResourceIcon(resource, size: 26),
-                    Text(
-                      '$value',
-                      style: const TextStyle(color: kInk, fontWeight: FontWeight.w800, fontSize: 17),
+        child: Column(
+          children: [
+            Material(
+              color: kTerrain[resource],
+              borderRadius: cut(9),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: value < max ? () => onChanged(value + 1) : null,
+                child: Opacity(
+                  opacity: max == 0 ? .4 : 1,
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 62,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        ResourceIcon(resource, size: 26),
+                        Text(
+                          '$value',
+                          style: const TextStyle(color: kInk, fontWeight: FontWeight.w800, fontSize: 17),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            IconButton(
+              tooltip: tx('Azalt', 'Less'),
+              onPressed: value > 0 ? () => onChanged(value - 1) : null,
+              icon: const Icon(Icons.remove),
+            ),
+          ],
         ),
-        IconButton(
-          tooltip: tx('Azalt', 'Less'),
-          onPressed: value > 0 ? () => onChanged(value - 1) : null,
-          icon: const Icon(Icons.remove),
-        ),
-      ],
-    ),
-  );
+      );
 }
 
 class _PickResources extends StatefulWidget {
@@ -1021,8 +1020,7 @@ class _TradePanelState extends State<_TradePanel> {
     final hand = g.hands[widget.seat]!;
     int sum(List<int> l) => l.fold(0, (a, b) => a + b);
     final from = _give.indexWhere((x) => x > 0), to = _get.indexWhere((x) => x > 0);
-    final bank =
-        from >= 0 &&
+    final bank = from >= 0 &&
         to >= 0 &&
         sum(_give) == _give[from] &&
         sum(_get) == 1 &&
@@ -1159,30 +1157,30 @@ class _LogList extends StatelessWidget {
   final CatanGame g;
   @override
   Widget build(BuildContext context) => Container(
-    decoration: BoxDecoration(color: kTableDeep, borderRadius: BorderRadius.circular(12)),
-    child: ListView(
-      reverse: true,
-      padding: const EdgeInsets.all(12),
-      children: [
-        for (final e in g.log.reversed)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 3, right: 8),
-                  child: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: BoxDecoration(color: kSeatColors[e['p'] as int], shape: BoxShape.circle),
-                  ),
+        decoration: BoxDecoration(color: kTableDeep, borderRadius: cut(12)),
+        child: ListView(
+          reverse: true,
+          padding: const EdgeInsets.all(12),
+          children: [
+            for (final e in g.log.reversed)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 3, right: 8),
+                      child: Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(color: kSeatColors[e['p'] as int], shape: BoxShape.circle),
+                      ),
+                    ),
+                    Expanded(child: Text(logText(s, e), style: const TextStyle(fontSize: 14, height: 1.3))),
+                  ],
                 ),
-                Expanded(child: Text(logText(s, e), style: const TextStyle(fontSize: 14, height: 1.3))),
-              ],
-            ),
-          ),
-      ],
-    ),
-  );
+              ),
+          ],
+        ),
+      );
 }

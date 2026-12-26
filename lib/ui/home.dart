@@ -23,7 +23,7 @@ class HomeScreen extends StatelessWidget {
           body: Stack(
             fit: StackFit.expand,
             children: [
-              const Drawing('backdrop', drawBackdrop),
+              const Drawing('backdrop', drawBackdrop, facets: .15),
               SafeArea(child: LayoutBuilder(builder: _content)),
             ],
           ),
@@ -130,14 +130,15 @@ class _Lid extends StatelessWidget {
           const SizedBox(height: 5),
           Text(
             _playersText(gameCatalog[id]!),
-            style: const TextStyle(color: Color(0xFF4A6166), fontWeight: FontWeight.w600, fontSize: 15),
+            style: const TextStyle(color: Color(0xFF5E5340), fontWeight: FontWeight.w600, fontSize: 15),
           ),
         ],
       ),
     );
     final art = Expanded(child: Drawing((id, tall, app.turkish), (c, s) => drawLid(c, s, id)));
     return Material(
-      borderRadius: BorderRadius.circular(18),
+      shape: const BeveledRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(10)), side: BorderSide(color: kLine, width: 3)),
       clipBehavior: Clip.antiAlias,
       elevation: 6,
       child: Stack(

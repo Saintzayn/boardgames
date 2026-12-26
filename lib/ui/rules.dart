@@ -223,7 +223,7 @@ class _TryBoardState extends State<_TryBoard> with SingleTickerProviderStateMixi
                 (d.localPosition.dx ~/ (size / 8)).clamp(0, 7),
           ),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: cut(8),
             child: CustomPaint(
               size: const Size.square(size),
               painter: BoardPainter(
@@ -438,7 +438,7 @@ Widget _cost(List<int> cost) => Row(
               width: 28,
               height: 28,
               margin: const EdgeInsets.only(left: 3),
-              decoration: BoxDecoration(color: kTerrain[r], borderRadius: BorderRadius.circular(6)),
+              decoration: BoxDecoration(color: kTerrain[r], borderRadius: cut(6)),
               child: Center(child: ResourceIcon(r, size: 21)),
             ),
       ],
@@ -675,7 +675,7 @@ List<_Lesson> _words() => [
           children: [
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
-              decoration: BoxDecoration(color: kPaper, borderRadius: BorderRadius.circular(12)),
+              decoration: BoxDecoration(color: kPaper, borderRadius: cut(12)),
               child: Text(tx('uzay, 2', 'space, 2'), style: kDisplay.copyWith(color: kInk, fontSize: 30)),
             ),
             const Padding(
@@ -708,8 +708,7 @@ List<_Lesson> _words() => [
                     Container(
                       width: 58,
                       height: 42,
-                      decoration:
-                          BoxDecoration(color: kOwnerColors[o], borderRadius: BorderRadius.circular(8)),
+                      decoration: BoxDecoration(color: kOwnerColors[o], borderRadius: cut(8)),
                       child: Center(
                         child: Drawing(
                           ('mark', o),
@@ -767,7 +766,7 @@ Widget _iconRow(IconData i, String text) => Padding(
           Container(
             width: 46,
             height: 42,
-            decoration: BoxDecoration(color: kPaper, borderRadius: BorderRadius.circular(8)),
+            decoration: BoxDecoration(color: kPaper, borderRadius: cut(8)),
             child: Icon(i, color: kInk),
           ),
           const SizedBox(width: 14),
