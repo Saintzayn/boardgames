@@ -12,36 +12,38 @@ import 'colony_view.dart';
 import 'duel_view.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'words_view.dart';
 
 /// Short illustrated lessons; chess and checkers ones can be played with.
 void showLessons(BuildContext context, String game) => showPanel<void>(context, (_) => LessonPanel(game));
 
 /// Lets the player pick which game to read about.
 void showLessonMenu(BuildContext context) => showPanel<void>(
-  context,
-  (c) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 10,
-    children: [
-      Text(tx('Kuralları öğren', 'Learn the rules'), style: kDisplay.copyWith(fontSize: 27)),
-      for (final id in gameCatalog.keys)
-        OptionTile(
-          icon: gameIcon(id),
-          title: gameName(id),
-          subtitle: tx('${lessonCount(id)} kısa sayfa', '${lessonCount(id)} short pages'),
-          onTap: () => showLessons(c, id),
-        ),
-    ],
-  ),
-);
+      context,
+      (c) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          Text(tx('Kuralları öğren', 'Learn the rules'), style: kDisplay.copyWith(fontSize: 27)),
+          for (final id in gameCatalog.keys)
+            OptionTile(
+              icon: gameIcon(id),
+              title: gameName(id),
+              subtitle: tx('${lessonCount(id)} kısa sayfa', '${lessonCount(id)} short pages'),
+              onTap: () => showLessons(c, id),
+            ),
+        ],
+      ),
+    );
 
 int lessonCount(String id) => _lessonsFor(id).length;
 
 List<_Lesson> _lessonsFor(String id) => switch (id) {
-  'chess' => _chess(),
-  'checkers' => _checkers(),
-  _ => _colony(),
-};
+      'chess' => _chess(),
+      'checkers' => _checkers(),
+      'words' => _words(),
+      _ => _colony(),
+    };
 
 class _Lesson {
   const _Lesson(this.title, this.text, this.picture);
@@ -172,9 +174,9 @@ class _TryBoardState extends State<_TryBoard> with SingleTickerProviderStateMixi
   }
 
   Set<int> get _targets => {
-    for (final m in _moves)
-      if (m.length > _path.length && m.take(_path.length).join(',') == _path.join(',')) m[_path.length],
-  };
+        for (final m in _moves)
+          if (m.length > _path.length && m.take(_path.length).join(',') == _path.join(',')) m[_path.length],
+      };
 
   void _tap(int sq) {
     if (!_targets.contains(sq)) return;
@@ -258,141 +260,141 @@ class _TryBoardState extends State<_TryBoard> with SingleTickerProviderStateMixi
 }
 
 List<_Lesson> _chess() => [
-  _Lesson(
-    tx('Piyon', 'Pawn'),
-    tx(
-      'Bir kare ileri gider, ilk hamlesinde isterse iki kare. Taşı ise çapraz ileriden alır.',
-      'Moves one square forward, or two on its first move. It captures diagonally forward.',
-    ),
-    const _TryBoard.chess('k7/8/8/8/8/3p4/4P3/7K w - - 0 1', 52),
-  ),
-  _Lesson(
-    tx('At', 'Knight'),
-    tx(
-      'L çizer: iki kare düz, bir kare yana. Taşların üstünden atlayabilen tek taştır.',
-      'Moves in an L: two squares straight, one to the side. It is the only piece that can jump over others.',
-    ),
-    const _TryBoard.chess('k7/8/2p5/2PpP3/3N4/2PPP3/8/7K w - - 0 1', 35),
-  ),
-  _Lesson(
-    tx('Fil', 'Bishop'),
-    tx(
-      'Çapraz gider, istediği kadar. Hep aynı renkteki karelerde kalır.',
-      'Moves diagonally, as far as it likes. It always stays on squares of one colour.',
-    ),
-    const _TryBoard.chess('k7/8/8/8/3B4/8/8/7K w - - 0 1', 35),
-  ),
-  _Lesson(
-    tx('Kale', 'Rook'),
-    tx(
-      'Düz gider: ileri, geri ve yanlara, istediği kadar.',
-      'Moves straight: forward, back and sideways, any distance.',
-    ),
-    const _TryBoard.chess('k7/8/8/8/3R4/8/8/7K w - - 0 1', 35),
-  ),
-  _Lesson(
-    tx('Vezir', 'Queen'),
-    tx(
-      'En güçlü taş. Hem kale hem fil gibi gider.',
-      'The strongest piece. It moves like a rook and a bishop combined.',
-    ),
-    const _TryBoard.chess('k7/8/8/8/3Q4/8/8/7K w - - 0 1', 35),
-  ),
-  _Lesson(
-    tx('Şah', 'King'),
-    tx(
-      'Her yöne bir kare gider. Rakibin saldırdığı bir kareye giremez.',
-      'Moves one square in any direction. It can never step onto an attacked square.',
-    ),
-    const _TryBoard.chess('k7/8/8/8/3K4/8/8/8 w - - 0 1', 35),
-  ),
-  _Lesson(
-    tx('Rok', 'Castling'),
-    tx(
-      'Şahı iki kare yana oynat, kale öbür yanına geçer. Şah ve kale hiç oynamamış, araları boş olmalı. Şah tehdit altındayken yapılamaz.',
-      'Move the king two squares sideways and the rook hops over. Neither may have moved, the squares between must be empty, and the king may not be in check.',
-    ),
-    const _TryBoard.chess('2k5/8/8/8/8/8/5PPP/R3K2R w KQ - 0 1', 60),
-  ),
-  _Lesson(
-    tx('Terfi', 'Promotion'),
-    tx(
-      'Son sıraya ulaşan piyon başka bir taşa dönüşür. Oyunda hangisi olacağını sen seçersin, genelde vezir.',
-      'A pawn that reaches the last row becomes another piece. In a game you choose which, usually a queen.',
-    ),
-    const _TryBoard.chess('8/4P3/8/8/8/8/8/k6K w - - 0 1', 12),
-  ),
-  _Lesson(
-    tx('Geçerken alma', 'En passant'),
-    tx(
-      'Rakip piyon iki kare atlayıp yanına gelirse, hemen sonraki hamlede onu çaprazdan alabilirsin.',
-      'If an enemy pawn lands beside yours with a two-square step, you may capture it diagonally on the very next move.',
-    ),
-    const _TryBoard.chess('k7/8/8/3pP3/8/8/8/7K w - d6 0 1', 28),
-  ),
-  _Lesson(
-    tx('Şah mat', 'Checkmate'),
-    tx(
-      'Şah tehdit altındaysa kurtarmak zorunludur. Kurtuluş yoksa şah mat olur ve oyun biter. Kaleyi en üst sıraya götür: siyah şahın kaçacak yeri kalmaz.',
-      'A king in check must be saved. If it cannot be, that is checkmate and the game ends. Take the rook to the top row: the black king has nowhere to go.',
-    ),
-    const _TryBoard.chess('6k1/5ppp/8/8/8/8/8/R6K w - - 0 1', 56),
-  ),
-  _Lesson(
-    tx('Beraberlik', 'Draws'),
-    tx(
-      'Burada sıra siyahta: şahı tehdit altında değil ama oynayacak hamlesi yok. Buna pat denir ve oyun berabere biter. Aynı konumun üç kez tekrarı ve anlaşma da beraberliktir.',
-      'Black is to move here: the king is not in check but has no legal move. This is stalemate, a draw. Repeating a position three times or agreeing also draws.',
-    ),
-    const _TryBoard.chess('7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', -1),
-  ),
-];
+      _Lesson(
+        tx('Piyon', 'Pawn'),
+        tx(
+          'Bir kare ileri gider, ilk hamlesinde isterse iki kare. Taşı ise çapraz ileriden alır.',
+          'Moves one square forward, or two on its first move. It captures diagonally forward.',
+        ),
+        const _TryBoard.chess('k7/8/8/8/8/3p4/4P3/7K w - - 0 1', 52),
+      ),
+      _Lesson(
+        tx('At', 'Knight'),
+        tx(
+          'L çizer: iki kare düz, bir kare yana. Taşların üstünden atlayabilen tek taştır.',
+          'Moves in an L: two squares straight, one to the side. It is the only piece that can jump over others.',
+        ),
+        const _TryBoard.chess('k7/8/2p5/2PpP3/3N4/2PPP3/8/7K w - - 0 1', 35),
+      ),
+      _Lesson(
+        tx('Fil', 'Bishop'),
+        tx(
+          'Çapraz gider, istediği kadar. Hep aynı renkteki karelerde kalır.',
+          'Moves diagonally, as far as it likes. It always stays on squares of one colour.',
+        ),
+        const _TryBoard.chess('k7/8/8/8/3B4/8/8/7K w - - 0 1', 35),
+      ),
+      _Lesson(
+        tx('Kale', 'Rook'),
+        tx(
+          'Düz gider: ileri, geri ve yanlara, istediği kadar.',
+          'Moves straight: forward, back and sideways, any distance.',
+        ),
+        const _TryBoard.chess('k7/8/8/8/3R4/8/8/7K w - - 0 1', 35),
+      ),
+      _Lesson(
+        tx('Vezir', 'Queen'),
+        tx(
+          'En güçlü taş. Hem kale hem fil gibi gider.',
+          'The strongest piece. It moves like a rook and a bishop combined.',
+        ),
+        const _TryBoard.chess('k7/8/8/8/3Q4/8/8/7K w - - 0 1', 35),
+      ),
+      _Lesson(
+        tx('Şah', 'King'),
+        tx(
+          'Her yöne bir kare gider. Rakibin saldırdığı bir kareye giremez.',
+          'Moves one square in any direction. It can never step onto an attacked square.',
+        ),
+        const _TryBoard.chess('k7/8/8/8/3K4/8/8/8 w - - 0 1', 35),
+      ),
+      _Lesson(
+        tx('Rok', 'Castling'),
+        tx(
+          'Şahı iki kare yana oynat, kale öbür yanına geçer. Şah ve kale hiç oynamamış, araları boş olmalı. Şah tehdit altındayken yapılamaz.',
+          'Move the king two squares sideways and the rook hops over. Neither may have moved, the squares between must be empty, and the king may not be in check.',
+        ),
+        const _TryBoard.chess('2k5/8/8/8/8/8/5PPP/R3K2R w KQ - 0 1', 60),
+      ),
+      _Lesson(
+        tx('Terfi', 'Promotion'),
+        tx(
+          'Son sıraya ulaşan piyon başka bir taşa dönüşür. Oyunda hangisi olacağını sen seçersin, genelde vezir.',
+          'A pawn that reaches the last row becomes another piece. In a game you choose which, usually a queen.',
+        ),
+        const _TryBoard.chess('8/4P3/8/8/8/8/8/k6K w - - 0 1', 12),
+      ),
+      _Lesson(
+        tx('Geçerken alma', 'En passant'),
+        tx(
+          'Rakip piyon iki kare atlayıp yanına gelirse, hemen sonraki hamlede onu çaprazdan alabilirsin.',
+          'If an enemy pawn lands beside yours with a two-square step, you may capture it diagonally on the very next move.',
+        ),
+        const _TryBoard.chess('k7/8/8/3pP3/8/8/8/7K w - d6 0 1', 28),
+      ),
+      _Lesson(
+        tx('Şah mat', 'Checkmate'),
+        tx(
+          'Şah tehdit altındaysa kurtarmak zorunludur. Kurtuluş yoksa şah mat olur ve oyun biter. Kaleyi en üst sıraya götür: siyah şahın kaçacak yeri kalmaz.',
+          'A king in check must be saved. If it cannot be, that is checkmate and the game ends. Take the rook to the top row: the black king has nowhere to go.',
+        ),
+        const _TryBoard.chess('6k1/5ppp/8/8/8/8/8/R6K w - - 0 1', 56),
+      ),
+      _Lesson(
+        tx('Beraberlik', 'Draws'),
+        tx(
+          'Burada sıra siyahta: şahı tehdit altında değil ama oynayacak hamlesi yok. Buna pat denir ve oyun berabere biter. Aynı konumun üç kez tekrarı ve anlaşma da beraberliktir.',
+          'Black is to move here: the king is not in check but has no legal move. This is stalemate, a draw. Repeating a position three times or agreeing also draws.',
+        ),
+        const _TryBoard.chess('7k/5Q2/6K1/8/8/8/8/8 w - - 0 1', -1),
+      ),
+    ];
 
 List<_Lesson> _checkers() => [
-  _Lesson(
-    tx('Hareket', 'Moving'),
-    tx(
-      'Yalnız koyu karelerde oynanır. Taşlar çapraz ve bir kare ileri gider.',
-      'Only the dark squares are used. Men move one square diagonally forward.',
-    ),
-    const _TryBoard.checkers({42: 1}, 42),
-  ),
-  _Lesson(
-    tx('Taş yeme', 'Capturing'),
-    tx(
-      'Çaprazındaki rakibin arkası boşsa üstünden atlayıp onu yersin. Yiyebiliyorsan yemek zorundasın. Birkaç seçenek varsa istediğini seçersin.',
-      'If the square behind a diagonal neighbour is empty, jump over it to capture. When you can capture you must, but you may choose which capture.',
-    ),
-    const _TryBoard.checkers({42: 1, 35: -1}, 42),
-  ),
-  _Lesson(
-    tx('Zincirleme', 'Chains'),
-    tx(
-      'Yedikten sonra yeni bir taş yiyebiliyorsan aynı hamlede devam edersin. Her durağa sırayla dokun.',
-      'If you can capture again after a jump, you carry on in the same move. Tap each stop in turn.',
-    ),
-    const _TryBoard.checkers({58: 1, 51: -1, 37: -1, 21: -1}, 58),
-  ),
-  _Lesson(
-    tx('Dama olmak', 'Becoming a king'),
-    tx(
-      'Son sıraya ulaşan taş dama olur ve taç alır. Dama yine birer kare gider ama geriye de oynayabilir.',
-      'A man that reaches the last row becomes a king and gets a crown. Kings still move one square, but backwards too.',
-    ),
-    const _TryBoard.checkers({10: 1}, 10),
-  ),
-  _Lesson(
-    tx('Kazanmak', 'Winning'),
-    tx(
-      'Beyaz başlar. Rakibin bütün taşlarını yiyen ya da onu hamlesiz bırakan kazanır.',
-      'White moves first. You win by capturing every enemy piece or leaving your opponent without a move.',
-    ),
-    _TryBoard.checkers({
-      for (var i = 0; i < 64; i++)
-        if ((i ~/ 8 + i % 8).isOdd && (i < 24 || i > 39)) i: i < 24 ? -1 : 1,
-    }, -1),
-  ),
-];
+      _Lesson(
+        tx('Hareket', 'Moving'),
+        tx(
+          'Yalnız koyu karelerde oynanır. Taşlar çapraz ve bir kare ileri gider.',
+          'Only the dark squares are used. Men move one square diagonally forward.',
+        ),
+        const _TryBoard.checkers({42: 1}, 42),
+      ),
+      _Lesson(
+        tx('Taş yeme', 'Capturing'),
+        tx(
+          'Çaprazındaki rakibin arkası boşsa üstünden atlayıp onu yersin. Yiyebiliyorsan yemek zorundasın. Birkaç seçenek varsa istediğini seçersin.',
+          'If the square behind a diagonal neighbour is empty, jump over it to capture. When you can capture you must, but you may choose which capture.',
+        ),
+        const _TryBoard.checkers({42: 1, 35: -1}, 42),
+      ),
+      _Lesson(
+        tx('Zincirleme', 'Chains'),
+        tx(
+          'Yedikten sonra yeni bir taş yiyebiliyorsan aynı hamlede devam edersin. Her durağa sırayla dokun.',
+          'If you can capture again after a jump, you carry on in the same move. Tap each stop in turn.',
+        ),
+        const _TryBoard.checkers({58: 1, 51: -1, 37: -1, 21: -1}, 58),
+      ),
+      _Lesson(
+        tx('Dama olmak', 'Becoming a king'),
+        tx(
+          'Son sıraya ulaşan taş dama olur ve taç alır. Dama yine birer kare gider ama geriye de oynayabilir.',
+          'A man that reaches the last row becomes a king and gets a crown. Kings still move one square, but backwards too.',
+        ),
+        const _TryBoard.checkers({10: 1}, 10),
+      ),
+      _Lesson(
+        tx('Kazanmak', 'Winning'),
+        tx(
+          'Beyaz başlar. Rakibin bütün taşlarını yiyen ya da onu hamlesiz bırakan kazanır.',
+          'White moves first. You win by capturing every enemy piece or leaving your opponent without a move.',
+        ),
+        _TryBoard.checkers({
+          for (var i = 0; i < 64; i++)
+            if ((i ~/ 8 + i % 8).isOdd && (i < 24 || i > 39)) i: i < 24 ? -1 : 1,
+        }, -1),
+      ),
+    ];
 
 // ---- Colony ----
 
@@ -402,223 +404,336 @@ Widget _canvas(String id, void Function(Canvas c, Offset o) draw) =>
 Offset _corner(Offset o, double r, int i) => o + Offset(sin(pi / 3 * i), -cos(pi / 3 * i)) * r;
 
 Widget _row(Widget left, String text, [Widget? right]) => Padding(
-  padding: const EdgeInsets.symmetric(vertical: 6),
-  child: Row(
-    children: [
-      SizedBox(width: 58, height: 34, child: Center(child: left)),
-      const SizedBox(width: 10),
-      Expanded(
-        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        children: [
+          SizedBox(width: 58, height: 34, child: Center(child: left)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+          ),
+          if (right != null) right,
+        ],
       ),
-      if (right != null) right,
-    ],
-  ),
-);
+    );
 
 Widget _points(int n) => Text(
-  '$n',
-  style: const TextStyle(color: kSun, fontWeight: FontWeight.w800, fontSize: 20),
-);
+      '$n',
+      style: const TextStyle(color: kSun, fontWeight: FontWeight.w800, fontSize: 20),
+    );
 
 Widget _cost(List<int> cost) => Row(
-  mainAxisSize: MainAxisSize.min,
-  children: [
-    for (var r = 0; r < 5; r++)
-      for (var i = 0; i < cost[r]; i++)
-        Container(
-          width: 28,
-          height: 28,
-          margin: const EdgeInsets.only(left: 3),
-          decoration: BoxDecoration(color: kTerrain[r], borderRadius: BorderRadius.circular(6)),
-          child: Center(child: ResourceIcon(r, size: 21)),
-        ),
-  ],
-);
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var r = 0; r < 5; r++)
+          for (var i = 0; i < cost[r]; i++)
+            Container(
+              width: 28,
+              height: 28,
+              margin: const EdgeInsets.only(left: 3),
+              decoration: BoxDecoration(color: kTerrain[r], borderRadius: BorderRadius.circular(6)),
+              child: Center(child: ResourceIcon(r, size: 21)),
+            ),
+      ],
+    );
 
 Widget _piece(String kind) => Drawing(
-  kind,
-  (c, s) {
-    final o = s.center(Offset.zero);
-    final col = kSeatColors[0];
-    switch (kind) {
-      case 'road':
-        drawRoad(c, o - const Offset(24, 0), o + const Offset(24, 0), 8, col);
-      case 'settle':
-        drawHouse(c, o, 20, col);
-      default:
-        drawCity(c, o + const Offset(0, 3), 21, col);
-    }
-  },
-  width: 50,
-  height: 34,
-);
+      kind,
+      (c, s) {
+        final o = s.center(Offset.zero);
+        final col = kSeatColors[0];
+        switch (kind) {
+          case 'road':
+            drawRoad(c, o - const Offset(24, 0), o + const Offset(24, 0), 8, col);
+          case 'settle':
+            drawHouse(c, o, 20, col);
+          default:
+            drawCity(c, o + const Offset(0, 3), 21, col);
+        }
+      },
+      width: 50,
+      height: 34,
+    );
 
 List<_Lesson> _colony() => [
-  _Lesson(
-    tx('Amaç: 10 puan', 'Goal: 10 points'),
-    tx(
-      'Kendi sıranda 10 puana ilk ulaşan kazanır. En uzun yol en az 5 parça, en büyük ordu en az 3 şövalye ister ve başkası geçerse el değiştirir.',
-      'The first to reach 10 points on their own turn wins. Longest road needs at least 5 pieces and largest army 3 knights; both change hands when someone beats you.',
-    ),
-    Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _row(_piece('settle'), tx('Köy', 'Settlement'), _points(1)),
-        _row(_piece('city'), tx('Şehir', 'City'), _points(2)),
-        _row(_piece('road'), tx('En uzun yol', 'Longest road'), _points(2)),
-        _row(const Icon(Icons.shield, size: 28), tx('En büyük ordu', 'Largest army'), _points(2)),
-        _row(
-          const Icon(Icons.auto_awesome, size: 26),
-          tx('Zafer puanı kartı', 'Victory point card'),
-          _points(1),
+      _Lesson(
+        tx('Amaç: 10 puan', 'Goal: 10 points'),
+        tx(
+          'Kendi sıranda 10 puana ilk ulaşan kazanır. En uzun yol en az 5 parça, en büyük ordu en az 3 şövalye ister ve başkası geçerse el değiştirir.',
+          'The first to reach 10 points on their own turn wins. Longest road needs at least 5 pieces and largest army 3 knights; both change hands when someone beats you.',
         ),
-      ],
-    ),
-  ),
-  _Lesson(
-    tx('Kaynak toplamak', 'Getting resources'),
-    tx(
-      'Turuna zar atarak başlarsın. Gelen sayının altıgenine komşu her köy 1, her şehir 2 kart alır. Burada 8 gelirse kırmızı 1, mavi 2 buğday alır.',
-      'You start your turn by rolling. Every settlement touching a hex with that number gets 1 card, every city gets 2. If an 8 is rolled here, red gets 1 wheat and blue gets 2.',
-    ),
-    _canvas('gain', (c, o) {
-      const r = 92.0;
-      drawTile(c, 3, o, r);
-      drawNumber(c, 8, o, r);
-      drawHouse(c, _corner(o, r, 5), 30, kSeatColors[0]);
-      drawCity(c, _corner(o, r, 2), 31, kSeatColors[1]);
-    }),
-  ),
-  _Lesson(
-    tx('Nereye kurulur?', 'Where to build'),
-    tx(
-      'Köyler köşelere, yollar kenarlara kurulur. Bir köyün hemen yanındaki köşeler kapalıdır (kırmızı); en az iki yol uzağa kurabilirsin (sarı). Yeni köy kendi yoluna bağlı olmalı.',
-      'Settlements go on corners, roads on edges. The corners right next to a settlement are closed (red); you can build two or more roads away (yellow). New ones must touch your own road.',
-    ),
-    _canvas('place', (c, o) {
-      const r = 92.0;
-      drawTile(c, 0, o, r);
-      drawNumber(c, 5, o, r);
-      drawRoad(c, _corner(o, r, 0), _corner(o, r, 1), 12, kSeatColors[0]);
-      drawRoad(c, _corner(o, r, 1), _corner(o, r, 2), 12, kSeatColors[0]);
-      drawHouse(c, _corner(o, r, 0), 30, kSeatColors[0]);
-      for (final i in const [1, 5]) {
-        final p = _corner(o, r, i);
-        final x = Paint()
-          ..color = kPaper
-          ..strokeWidth = 4
-          ..strokeCap = StrokeCap.round;
-        c.drawCircle(p, 14, Paint()..color = const Color(0xFFC42B1F));
-        c.drawLine(p - const Offset(5, 5), p + const Offset(5, 5), x);
-        c.drawLine(p + const Offset(5, -5), p + const Offset(-5, 5), x);
-      }
-      final ok = _corner(o, r, 2);
-      c.drawCircle(ok, 14, Paint()..color = kInk);
-      c.drawCircle(ok, 10, Paint()..color = kSun);
-    }),
-  ),
-  _Lesson(
-    tx('İnşa etmek', 'Building'),
-    tx(
-      'Zar attıktan sonra kaynağın yettiği kadar inşa edebilirsin. Şehir, var olan bir köyün yerine kurulur.',
-      'After rolling you can build as much as you can pay for. A city replaces one of your settlements.',
-    ),
-    Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _row(_piece('road'), tx('Yol', 'Road'), _cost(kRoadCost)),
-        _row(_piece('settle'), tx('Köy', 'Settlement'), _cost(kSettlementCost)),
-        _row(_piece('city'), tx('Şehir', 'City'), _cost(kCityCost)),
-        _row(const Icon(Icons.auto_awesome, size: 26), tx('Kart', 'Card'), _cost(kCardCost)),
-      ],
-    ),
-  ),
-  _Lesson(
-    tx('Yedi ve haydut', 'Sevens and the robber'),
-    tx(
-      '7 gelince kimse kaynak almaz ve 7’den fazla kartı olan yarısını atar. Zarı atan haydudu taşır, oradaki bir oyuncudan kart çalar. Haydudun durduğu altıgen kaynak vermez.',
-      'On a 7 nobody gets resources, and anyone holding more than 7 cards discards half. The roller moves the robber and steals a card from a player there. The hex under the robber produces nothing.',
-    ),
-    Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Column(
+        Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: [Die(3, size: 52), SizedBox(height: 12), Die(4, size: 52, red: true)],
-        ),
-        const SizedBox(width: 26),
-        Drawing(
-          'robber',
-          (c, s) {
-            final o = s.center(Offset.zero);
-            drawTile(c, 4, o, 90);
-            drawNumber(c, 10, o + const Offset(-14, 0), 90);
-            drawRobber(c, o + const Offset(34, 2), 52);
-          },
-          width: 170,
-          height: 200,
-        ),
-      ],
-    ),
-  ),
-  _Lesson(
-    tx('Takas', 'Trading'),
-    tx(
-      'Kendi sıranda diğer oyunculara istediğin takası önerebilirsin. Bankayla 4 aynı kart karşılığında 1 kart alırsın; liman köşesinde köyün varsa daha ucuza.',
-      'On your turn you can offer the others any trade. The bank takes 4 equal cards for 1 of your choice, or fewer if you have a settlement at a harbour.',
-    ),
-    Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (final (name, give) in [
-          (tx('Banka', 'Bank'), const [4, 0, 0, 0, 0]),
-          (tx('3:1 liman', '3:1 harbour'), const [0, 0, 3, 0, 0]),
-          (tx('2:1 liman', '2:1 harbour'), const [0, 2, 0, 0, 0]),
-        ])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
-                ),
-                _cost(give),
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8),
-                  child: Icon(Icons.arrow_forward, size: 20, color: kSun),
-                ),
-                _cost(const [0, 0, 0, 0, 1]),
-              ],
+          children: [
+            _row(_piece('settle'), tx('Köy', 'Settlement'), _points(1)),
+            _row(_piece('city'), tx('Şehir', 'City'), _points(2)),
+            _row(_piece('road'), tx('En uzun yol', 'Longest road'), _points(2)),
+            _row(const Icon(Icons.shield, size: 28), tx('En büyük ordu', 'Largest army'), _points(2)),
+            _row(
+              const Icon(Icons.auto_awesome, size: 26),
+              tx('Zafer puanı kartı', 'Victory point card'),
+              _points(1),
             ),
-          ),
-      ],
-    ),
-  ),
-  _Lesson(
-    tx('Gelişim kartları', 'Development cards'),
-    tx(
-      'Turda bir kart oynayabilirsin ama yeni aldığın kartı bir sonraki turuna saklarsın. Zafer puanı kendiliğinden sayılır.',
-      'You can play one card per turn, but a card you just bought has to wait until your next turn. Victory points count by themselves.',
-    ),
-    Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final k in const [kKnight, kRoads, kPlenty, kMonopoly])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  cardName(k),
-                  style: const TextStyle(fontWeight: FontWeight.w800, color: kSun, fontSize: 16),
-                ),
-                Text(cardText(k), style: const TextStyle(fontSize: 15)),
-              ],
+          ],
+        ),
+      ),
+      _Lesson(
+        tx('Kaynak toplamak', 'Getting resources'),
+        tx(
+          'Turuna zar atarak başlarsın. Gelen sayının altıgenine komşu her köy 1, her şehir 2 kart alır. Burada 8 gelirse kırmızı 1, mavi 2 buğday alır.',
+          'You start your turn by rolling. Every settlement touching a hex with that number gets 1 card, every city gets 2. If an 8 is rolled here, red gets 1 wheat and blue gets 2.',
+        ),
+        _canvas('gain', (c, o) {
+          const r = 92.0;
+          drawTile(c, 3, o, r);
+          drawNumber(c, 8, o, r);
+          drawHouse(c, _corner(o, r, 5), 30, kSeatColors[0]);
+          drawCity(c, _corner(o, r, 2), 31, kSeatColors[1]);
+        }),
+      ),
+      _Lesson(
+        tx('Nereye kurulur?', 'Where to build'),
+        tx(
+          'Köyler köşelere, yollar kenarlara kurulur. Bir köyün hemen yanındaki köşeler kapalıdır (kırmızı); en az iki yol uzağa kurabilirsin (sarı). Yeni köy kendi yoluna bağlı olmalı.',
+          'Settlements go on corners, roads on edges. The corners right next to a settlement are closed (red); you can build two or more roads away (yellow). New ones must touch your own road.',
+        ),
+        _canvas('place', (c, o) {
+          const r = 92.0;
+          drawTile(c, 0, o, r);
+          drawNumber(c, 5, o, r);
+          drawRoad(c, _corner(o, r, 0), _corner(o, r, 1), 12, kSeatColors[0]);
+          drawRoad(c, _corner(o, r, 1), _corner(o, r, 2), 12, kSeatColors[0]);
+          drawHouse(c, _corner(o, r, 0), 30, kSeatColors[0]);
+          for (final i in const [1, 5]) {
+            final p = _corner(o, r, i);
+            final x = Paint()
+              ..color = kPaper
+              ..strokeWidth = 4
+              ..strokeCap = StrokeCap.round;
+            c.drawCircle(p, 14, Paint()..color = const Color(0xFFC42B1F));
+            c.drawLine(p - const Offset(5, 5), p + const Offset(5, 5), x);
+            c.drawLine(p + const Offset(5, -5), p + const Offset(-5, 5), x);
+          }
+          final ok = _corner(o, r, 2);
+          c.drawCircle(ok, 14, Paint()..color = kInk);
+          c.drawCircle(ok, 10, Paint()..color = kSun);
+        }),
+      ),
+      _Lesson(
+        tx('İnşa etmek', 'Building'),
+        tx(
+          'Zar attıktan sonra kaynağın yettiği kadar inşa edebilirsin. Şehir, var olan bir köyün yerine kurulur.',
+          'After rolling you can build as much as you can pay for. A city replaces one of your settlements.',
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _row(_piece('road'), tx('Yol', 'Road'), _cost(kRoadCost)),
+            _row(_piece('settle'), tx('Köy', 'Settlement'), _cost(kSettlementCost)),
+            _row(_piece('city'), tx('Şehir', 'City'), _cost(kCityCost)),
+            _row(const Icon(Icons.auto_awesome, size: 26), tx('Kart', 'Card'), _cost(kCardCost)),
+          ],
+        ),
+      ),
+      _Lesson(
+        tx('Yedi ve haydut', 'Sevens and the robber'),
+        tx(
+          '7 gelince kimse kaynak almaz ve 7’den fazla kartı olan yarısını atar. Zarı atan haydudu taşır, oradaki bir oyuncudan kart çalar. Haydudun durduğu altıgen kaynak vermez.',
+          'On a 7 nobody gets resources, and anyone holding more than 7 cards discards half. The roller moves the robber and steals a card from a player there. The hex under the robber produces nothing.',
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [Die(3, size: 52), SizedBox(height: 12), Die(4, size: 52, red: true)],
             ),
-          ),
-      ],
-    ),
-  ),
-];
+            const SizedBox(width: 26),
+            Drawing(
+              'robber',
+              (c, s) {
+                final o = s.center(Offset.zero);
+                drawTile(c, 4, o, 90);
+                drawNumber(c, 10, o + const Offset(-14, 0), 90);
+                drawRobber(c, o + const Offset(34, 2), 52);
+              },
+              width: 170,
+              height: 200,
+            ),
+          ],
+        ),
+      ),
+      _Lesson(
+        tx('Takas', 'Trading'),
+        tx(
+          'Kendi sıranda diğer oyunculara istediğin takası önerebilirsin. Bankayla 4 aynı kart karşılığında 1 kart alırsın; liman köşesinde köyün varsa daha ucuza.',
+          'On your turn you can offer the others any trade. The bank takes 4 equal cards for 1 of your choice, or fewer if you have a settlement at a harbour.',
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final (name, give) in [
+              (tx('Banka', 'Bank'), const [4, 0, 0, 0, 0]),
+              (tx('3:1 liman', '3:1 harbour'), const [0, 0, 3, 0, 0]),
+              (tx('2:1 liman', '2:1 harbour'), const [0, 2, 0, 0, 0]),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                    ),
+                    _cost(give),
+                    const Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 8),
+                      child: Icon(Icons.arrow_forward, size: 20, color: kSun),
+                    ),
+                    _cost(const [0, 0, 0, 0, 1]),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      _Lesson(
+        tx('Gelişim kartları', 'Development cards'),
+        tx(
+          'Turda bir kart oynayabilirsin ama yeni aldığın kartı bir sonraki turuna saklarsın. Zafer puanı kendiliğinden sayılır.',
+          'You can play one card per turn, but a card you just bought has to wait until your next turn. Victory points count by themselves.',
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final k in const [kKnight, kRoads, kPlenty, kMonopoly])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cardName(k),
+                      style: const TextStyle(fontWeight: FontWeight.w800, color: kSun, fontSize: 16),
+                    ),
+                    Text(cardText(k), style: const TextStyle(fontSize: 15)),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    ];
+
+// ---- Hidden words ----
+
+Widget _wordRow(List<(String, int?)> cards) => Drawing(
+      cards.toString(),
+      (c, s) {
+        const w = 96.0, h = 64.0, gap = 10.0;
+        final x0 = s.width / 2 - (cards.length * w + (cards.length - 1) * gap) / 2;
+        for (final (i, (word, owner)) in cards.indexed) {
+          drawWordCard(c, Rect.fromLTWH(x0 + i * (w + gap), 0, w, h), word, owner);
+        }
+      },
+      width: 320,
+      height: 70,
+    );
+
+List<_Lesson> _words() => [
+      _Lesson(
+        tx('Amaç', 'Goal'),
+        tx(
+          'Kırmızı ve mavi takım, masadaki 25 kelimeden kendilerine ait olanları bulmaya çalışır. Bütün kelimeleri ilk açılan takım kazanır.',
+          'The red and blue teams look for their own words among the 25 on the table. The first team with all its words open wins.',
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 10,
+          children: [
+            _wordRow([(tx('köprü', 'bridge'), 0), (tx('deniz', 'sea'), 1), (tx('roket', 'rocket'), 0)]),
+            _wordRow([(tx('elma', 'apple'), null), (tx('kedi', 'cat'), 2), (tx('ay', 'moon'), null)]),
+            _wordRow([(tx('şapka', 'hat'), 1), (tx('sis', 'fog'), null), (tx('hayalet', 'ghost'), 3)]),
+          ],
+        ),
+      ),
+      _Lesson(
+        tx('İpucu vermek', 'Giving clues'),
+        tx(
+          'Her takımda bir kişi renkleri görür. Tek kelimelik bir ipucu ve bir sayı verir: sayı, ipucunun kaç kelimeyi anlattığıdır. Masadaki kelimeler ipucu olamaz.',
+          'One person per team sees the colours. They give a one-word clue and a number: how many words the clue is about. Words on the table cannot be clues.',
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 10),
+              decoration: BoxDecoration(color: kPaper, borderRadius: BorderRadius.circular(12)),
+              child: Text(tx('uzay, 2', 'space, 2'), style: kDisplay.copyWith(color: kInk, fontSize: 30)),
+            ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 10),
+              child: Icon(Icons.arrow_downward, color: kSun),
+            ),
+            _wordRow([(tx('roket', 'rocket'), 0), (tx('ay', 'moon'), 0)]),
+          ],
+        ),
+      ),
+      _Lesson(
+        tx('Tahmin etmek', 'Guessing'),
+        tx(
+          'Takım konuşup kelimeleri tek tek açar. Doğru oldukça devam eder, sayının bir fazlasına kadar deneyebilir. Rakibin ya da kimsenin olmayan bir kelime açılırsa sıra geçer.',
+          'The team talks and opens words one by one. It may go on while it is right, up to one more than the number. Opening a word that is not yours ends the turn.',
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (final (o, text) in [
+              (0, tx('Takımının: devam et', 'Yours: go on')),
+              (1, tx('Rakibin: sıra geçer', "The rival's: turn over")),
+              (2, tx('Kimsenin: sıra geçer', "Nobody's: turn over")),
+              (3, tx('Tuzak: oyunu kaybedersin', 'The trap: you lose')),
+            ])
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 58,
+                      height: 42,
+                      decoration:
+                          BoxDecoration(color: kOwnerColors[o], borderRadius: BorderRadius.circular(8)),
+                      child: Center(
+                        child: Drawing(
+                          ('mark', o),
+                          (c, s) => drawOwnerMark(c, o, s.center(Offset.zero), 20, o == 2 ? kInk : kPaper),
+                          width: 20,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+      _Lesson(
+        tx('2-3 kişiyle', 'With 2 or 3 players'),
+        tx(
+          'Az kişiyseniz tek takım olursunuz. Rakip her turun sonunda kendi kelimelerinden birini açar. O bitirmeden siz bitirin.',
+          'With few people you are one team. After every turn the rival opens one of its own words. Finish before it does.',
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 10,
+          children: [
+            _wordRow([(tx('köprü', 'bridge'), 0), (tx('roket', 'rocket'), 0), (tx('ay', 'moon'), null)]),
+            _wordRow([(tx('deniz', 'sea'), 1), (tx('şapka', 'hat'), null), (tx('sis', 'fog'), null)]),
+          ],
+        ),
+      ),
+    ];

@@ -30,6 +30,7 @@ class Room {
   String game = 'chess';
   Game? match;
   BotDriver? bots;
+  String language = 'en';
 
   /// Members seated in the running match, by seat number.
   List<Member> seats = [];
@@ -39,19 +40,19 @@ class Room {
   GameInfo get info => gameCatalog[game]!;
 
   Json describe(Member m) => {
-    't': 'room',
-    'code': code,
-    'game': game,
-    'playing': match != null,
-    'me': members.indexOf(m),
-    'members': [
-      for (final x in members) {'name': x.name, 'on': x.present, 'host': x == host, 'bot': x.bot},
-    ],
-    'seat': seats.indexOf(m),
-    'seats': [
-      for (final x in seats) {'name': x.name, 'on': x.present, 'bot': x.bot},
-    ],
-  };
+        't': 'room',
+        'code': code,
+        'game': game,
+        'playing': match != null,
+        'me': members.indexOf(m),
+        'members': [
+          for (final x in members) {'name': x.name, 'on': x.present, 'host': x == host, 'bot': x.bot},
+        ],
+        'seat': seats.indexOf(m),
+        'seats': [
+          for (final x in seats) {'name': x.name, 'on': x.present, 'bot': x.bot},
+        ],
+      };
 
   void broadcastRoom() {
     for (final m in members) {
@@ -189,7 +190,7 @@ class Hub {
         }
       case 'bot':
         hostOnly();
-        if (room.match != null) return;
+        if (room.match != null || !room.info.bots) return;
         if (room.members.length >= maxMembers) throw const GameError('Oda dolu.', 'The room is full.');
         final name = _botNames.firstWhere((n) => room.members.every((m) => m.name != n), orElse: () => 'Bot');
         room.members.add(Member(name, '', null, bot: _level(msg['level'])));
@@ -210,6 +211,7 @@ class Hub {
         hostOnly();
         if (room.match != null || !gameCatalog.containsKey(msg['id'])) return;
         room.game = msg['id'] as String;
+        if (!room.info.bots) room.members.removeWhere((m) => m.bot != null);
         room.broadcastRoom();
       case 'up':
         // Seats are given in list order, so moving someone up reseats them.
@@ -229,14 +231,16 @@ class Hub {
           );
         }
         room.seats = ready.take(room.info.maxPlayers).toList();
+        room.language = msg['lang'] == 'tr' ? 'tr' : 'en';
         _begin(room);
       case 'again':
         hostOnly();
         if (room.match?.over != true) return;
         // Whoever went first goes last next time.
-        room.seats = [...room.seats.skip(1), room.seats.first];
+        final k = room.info.shift(room.seats.length);
+        room.seats = [...room.seats.skip(k), ...room.seats.take(k)];
         _begin(room);
-      case 'lobby':
+      case 'lobby': // also ends a match that is still going
         hostOnly();
         room.endMatch();
         room.members.removeWhere((m) => !m.present);
@@ -252,11 +256,15 @@ class Hub {
 
   void _begin(Room room) {
     room.bots?.stop();
-    final match = room.match = room.info.create(room.seats.length);
-    room.bots = BotDriver(room.game, match, {
-      for (final (i, m) in room.seats.indexed)
-        if (m.bot != null) i: m.bot!,
-    }, room.broadcastState);
+    final match = room.match = room.info.create(room.seats.length, room.language);
+    room.bots = BotDriver(
+        room.game,
+        match,
+        {
+          for (final (i, m) in room.seats.indexed)
+            if (m.bot != null) i: m.bot!,
+        },
+        room.broadcastState);
     room.broadcastRoom();
     room.broadcastState();
   }

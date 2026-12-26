@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../engine/catan.dart';
+import 'app_state.dart';
 import 'theme.dart';
 
 /// Everything here is drawn by code: there are no image assets.
@@ -344,9 +345,9 @@ class Drawing extends StatelessWidget {
   final double? height;
   @override
   Widget build(BuildContext context) => CustomPaint(
-    size: Size(width ?? double.infinity, height ?? width ?? double.infinity),
-    painter: _FnPainter(draw, id),
-  );
+        size: Size(width ?? double.infinity, height ?? width ?? double.infinity),
+        painter: _FnPainter(draw, id),
+      );
 }
 
 class ResourceIcon extends StatelessWidget {
@@ -355,10 +356,10 @@ class ResourceIcon extends StatelessWidget {
   final double size;
   @override
   Widget build(BuildContext context) => Drawing(
-    (resource, size),
-    (c, s) => drawResource(c, resource, s.center(Offset.zero), size),
-    width: size,
-  );
+        (resource, size),
+        (c, s) => drawResource(c, resource, s.center(Offset.zero), size),
+        width: size,
+      );
 }
 
 class Die extends StatelessWidget {
@@ -376,14 +377,48 @@ class Die extends StatelessWidget {
   ];
   @override
   Widget build(BuildContext context) => Drawing((value, red), (c, s) {
-    c.drawRRect(
-      RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(size * .2)),
-      _fill(red ? kCoral : kPaper),
-    );
-    for (final (x, y) in _pips[value - 1]) {
-      c.drawCircle(s.center(Offset(x * size * .26, y * size * .26)), size * .09, _fill(red ? kPaper : kInk));
-    }
-  }, width: size);
+        c.drawRRect(
+          RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(size * .2)),
+          _fill(red ? kCoral : kPaper),
+        );
+        for (final (x, y) in _pips[value - 1]) {
+          c.drawCircle(
+              s.center(Offset(x * size * .26, y * size * .26)), size * .09, _fill(red ? kPaper : kInk));
+        }
+      }, width: size);
+}
+
+/// Circle for red, diamond for blue, bar for nobody, cross for the trap.
+void drawOwnerMark(Canvas c, int owner, Offset o, double s, Color col) {
+  switch (owner) {
+    case 0:
+      c.drawCircle(o, s * .4, _fill(col));
+    case 1:
+      final r = s * .5;
+      c.drawPath(
+        Path()..addPolygon([o + Offset(0, -r), o + Offset(r, 0), o + Offset(0, r), o + Offset(-r, 0)], true),
+        _fill(col),
+      );
+    case 2:
+      c.drawLine(o - Offset(s * .32, 0), o + Offset(s * .32, 0), _stroke(col, s * .2));
+    default:
+      c.drawLine(o - Offset(s * .3, s * .3), o + Offset(s * .3, s * .3), _stroke(col, s * .22));
+      c.drawLine(o + Offset(s * .3, -s * .3), o + Offset(-s * .3, s * .3), _stroke(col, s * .22));
+  }
+}
+
+/// A word card, face up when [owner] is given.
+void drawWordCard(Canvas c, Rect r, String word, int? owner) {
+  const colors = [Color(0xFFD8433B), Color(0xFF2F74D0), Color(0xFFCDBE9C), Color(0xFF1B1B20)];
+  final face = owner == null ? kPaper : colors[owner];
+  final ink = owner == null || owner == 2 ? kInk : kPaper;
+  final rr = RRect.fromRectAndRadius(r, Radius.circular(r.height * .16));
+  c.drawRRect(rr.shift(Offset(0, r.height * .06)), _fill(const Color(0x40000000)));
+  c.drawRRect(rr, _fill(face));
+  if (owner != null)
+    drawOwnerMark(c, owner, r.topRight + Offset(-r.height * .2, r.height * .2), r.height * .2, ink);
+  final size = min(r.height * .3, r.width / max(word.length, 4) * 1.35);
+  drawText(c, word, r.center + Offset(0, owner == null ? 0 : r.height * .06), size, ink);
 }
 
 /// The app's mark: two tumbling dice.
@@ -470,6 +505,40 @@ void drawLid(Canvas c, Size s, String game) {
       ]) {
         drawStone(c, Offset(s.width - (x + .5) * q, (y + .5) * q), r, w, k);
       }
+    case 'words':
+      c.drawRect(Offset.zero & s, _fill(const Color(0xFF5B4B8A)));
+      final h = max(s.height / 3.4, 46.0), w = h * 1.55, gap = h * .14;
+      final cards = app.turkish
+          ? const [
+              ('deniz', 1),
+              ('anahtar', null),
+              ('köprü', 0),
+              ('elma', null),
+              ('roket', 0),
+              ('sis', null),
+              ('kedi', 2),
+              ('ay', null),
+              ('şapka', 1)
+            ]
+          : const [
+              ('sea', 1),
+              ('key', null),
+              ('bridge', 0),
+              ('apple', null),
+              ('rocket', 0),
+              ('fog', null),
+              ('cat', 2),
+              ('moon', null),
+              ('hat', 1)
+            ];
+      c.save();
+      c.translate(s.width - w * 1.45, s.height / 2);
+      c.rotate(-.13);
+      for (var k = 0; k < 9; k++) {
+        final x = (k % 3 - 1) * (w + gap), y = (k ~/ 3 - 1) * (h + gap);
+        drawWordCard(c, Rect.fromCenter(center: Offset(x, y), width: w, height: h), cards[k].$1, cards[k].$2);
+      }
+      c.restore();
     default:
       c.drawRect(Offset.zero & s, _fill(kSea));
       final r = max(s.height * .3, 48.0);
@@ -517,9 +586,9 @@ class ColonyPainter extends CustomPainter {
     final p = switch (mode) {
       'corner' => Offset(t.vx[i], t.vy[i]),
       'edge' => Offset(
-        (t.vx[t.edges[i][0]] + t.vx[t.edges[i][1]]) / 2,
-        (t.vy[t.edges[i][0]] + t.vy[t.edges[i][1]]) / 2,
-      ),
+          (t.vx[t.edges[i][0]] + t.vx[t.edges[i][1]]) / 2,
+          (t.vy[t.edges[i][0]] + t.vy[t.edges[i][1]]) / 2,
+        ),
       _ => Offset(t.hexX[i], t.hexY[i]),
     };
     return s.center(p * scaleFor(s, t));

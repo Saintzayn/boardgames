@@ -2,14 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../engine/game.dart';
+import '../engine/sound_cues.dart';
 import '../net/lan_code.dart';
 import '../net/session.dart';
 import 'app_state.dart';
 import 'colony_view.dart';
 import 'duel_view.dart';
 import 'rules.dart';
+import 'sounds.dart';
 import 'theme.dart';
 import 'widgets.dart';
+import 'words_view.dart';
 
 /// Hosts a session: the lobby while waiting, the board while playing.
 class MatchScreen extends StatefulWidget {
@@ -22,9 +25,31 @@ class MatchScreen extends StatefulWidget {
 class _MatchScreenState extends State<MatchScreen> {
   GameSession get s => widget.session;
 
+  /// The state the last sound was chosen for.
+  Json? _heard;
+
+  Json? get _state {
+    final o = s;
+    return o is OnlineSession && !o.playing ? null : s.view;
+  }
+
+  void _listen() {
+    final before = _heard, after = _state;
+    _heard = after;
+    if (before == null || after == null || identical(before, after)) return;
+    try {
+      Sounds.instance.play(soundsBetween(s.gameId, before, after, s.shared ? null : s.seat));
+    } catch (_) {
+      // A new match of another game: nothing to compare with.
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    Sounds.instance.prepare();
+    _heard = _state;
+    s.addListener(_listen);
     s.onError = (e) {
       if (mounted) toast(context, tx(e.tr, e.en));
     };
@@ -32,6 +57,7 @@ class _MatchScreenState extends State<MatchScreen> {
 
   @override
   void dispose() {
+    s.removeListener(_listen);
     final x = s;
     if (x is OnlineSession) x.close();
     if (x is LocalSession) x.close();
@@ -55,11 +81,19 @@ class _MatchScreenState extends State<MatchScreen> {
                   'The room runs on this device. If you leave, it closes for everyone.',
                 )
               : !s.hasRoom
-              ? tx('Oyun silinir.', 'The game will be lost.')
-              : tx('Aynı kodla geri dönebilirsin.', 'You can come back with the same code.'),
+                  ? tx('Oyun silinir.', 'The game will be lost.')
+                  : tx('Aynı kodla geri dönebilirsin.', 'You can come back with the same code.'),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tx('Kal', 'Stay'))),
+          if (s.hasRoom && s.isHost && running)
+            TextButton(
+              onPressed: () {
+                Navigator.pop(c, false);
+                s.backToLobby();
+              },
+              child: Text(tx('Oyunu bitir, odaya dön', 'End the game, back to the room')),
+            ),
           FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tx('Çık', 'Leave'))),
         ],
       ),
@@ -69,78 +103,85 @@ class _MatchScreenState extends State<MatchScreen> {
 
   @override
   Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: (did, _) {
-      if (!did) _leave();
-    },
-    child: Scaffold(
-      body: SafeArea(
-        child: ListenableBuilder(
-          listenable: s,
-          builder: (context, _) {
-            final o = s;
-            final lobby = o is OnlineSession && !o.playing;
-            return Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: tx('Geri', 'Back'),
-                        onPressed: _leave,
-                        icon: const Icon(Icons.arrow_back),
+        canPop: false,
+        onPopInvokedWithResult: (did, _) {
+          if (!did) _leave();
+        },
+        child: Scaffold(
+          body: SafeArea(
+            child: ListenableBuilder(
+              listenable: s,
+              builder: (context, _) {
+                final o = s;
+                final lobby = o is OnlineSession && !o.playing;
+                return Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+                      child: Row(
+                        children: [
+                          IconButton(
+                            tooltip: tx('Geri', 'Back'),
+                            onPressed: _leave,
+                            icon: const Icon(Icons.arrow_back),
+                          ),
+                          Expanded(
+                            child: Text(
+                              gameName(s.gameId),
+                              overflow: TextOverflow.ellipsis,
+                              style: kDisplay.copyWith(fontSize: 21),
+                            ),
+                          ),
+                          if (o is OnlineSession && !lobby)
+                            Text(
+                              prettyCode(o.code),
+                              style: const TextStyle(color: kMuted, fontWeight: FontWeight.w600),
+                            ),
+                          IconButton(
+                            tooltip: app.sound ? tx('Sesi kapat', 'Mute') : tx('Sesi aç', 'Unmute'),
+                            onPressed: () => setState(() => app.update(sound: !app.sound)),
+                            icon: Icon(app.sound ? Icons.volume_up : Icons.volume_off),
+                          ),
+                          IconButton(
+                            tooltip: tx('Nasıl oynanır?', 'How to play'),
+                            onPressed: () => showLessons(context, s.gameId),
+                            icon: const Icon(Icons.help_outline),
+                          ),
+                        ],
                       ),
-                      Expanded(
-                        child: Text(
-                          gameName(s.gameId),
-                          overflow: TextOverflow.ellipsis,
-                          style: kDisplay.copyWith(fontSize: 21),
-                        ),
-                      ),
-                      if (o is OnlineSession && !lobby)
-                        Text(
-                          prettyCode(o.code),
-                          style: const TextStyle(color: kMuted, fontWeight: FontWeight.w600),
-                        ),
-                      IconButton(
-                        tooltip: tx('Nasıl oynanır?', 'How to play'),
-                        onPressed: () => showLessons(context, s.gameId),
-                        icon: const Icon(Icons.help_outline),
-                      ),
-                    ],
-                  ),
-                ),
-                if (o is OnlineSession && (o.state == LinkState.lost || o.state == LinkState.gone))
-                  Container(
-                    width: double.infinity,
-                    color: kCoral,
-                    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
-                    child: Text(
-                      o.state == LinkState.gone
-                          ? tx(
-                              'Oda kapandı. Çıkıp yeni bir oda açın.',
-                              'The room has closed. Leave and open a new one.',
-                            )
-                          : tx('Bağlantı koptu, yeniden bağlanıyor…', 'Connection lost, reconnecting…'),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: kInk, fontWeight: FontWeight.w800),
                     ),
-                  ),
-                Expanded(
-                  child: lobby
-                      ? _Lobby(o)
-                      : s.gameId == 'colony'
-                      ? ColonyView(s)
-                      : DuelView(s),
-                ),
-              ],
-            );
-          },
+                    if (o is OnlineSession && (o.state == LinkState.lost || o.state == LinkState.gone))
+                      Container(
+                        width: double.infinity,
+                        color: kCoral,
+                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
+                        child: Text(
+                          o.state == LinkState.gone
+                              ? tx(
+                                  'Oda kapandı. Çıkıp yeni bir oda açın.',
+                                  'The room has closed. Leave and open a new one.',
+                                )
+                              : tx('Bağlantı koptu, yeniden bağlanıyor…', 'Connection lost, reconnecting…'),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: kInk, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    Expanded(
+                      child: lobby
+                          ? _Lobby(o)
+                          : switch (s.gameId) {
+                              'colony' => ColonyView(s),
+                              'words' => WordsView(s),
+                              _ => DuelView(s),
+                            },
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 /// Winner line plus what to do next; shown by every game when it is over.
@@ -152,51 +193,51 @@ class ResultBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.all(16),
-    decoration: BoxDecoration(color: kSun, borderRadius: BorderRadius.circular(14)),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: kDisplay.copyWith(color: kInk, fontSize: 26)),
-        if (detail.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 3),
-            child: Text(
-              detail,
-              style: const TextStyle(color: kInk, fontWeight: FontWeight.w600),
-            ),
-          ),
-        const SizedBox(height: 12),
-        if (session.isHost)
-          Wrap(
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              FilledButton(
-                style: FilledButton.styleFrom(backgroundColor: kInk, foregroundColor: kPaper),
-                onPressed: session.rematch,
-                child: Text(tx('Tekrar oyna', 'Play again')),
-              ),
-              if (session.hasRoom)
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: kInk,
-                    side: const BorderSide(color: kInk, width: 1.5),
-                  ),
-                  onPressed: session.backToLobby,
-                  child: Text(tx('Odaya dön', 'Back to the room')),
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(color: kSun, borderRadius: BorderRadius.circular(14)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: kDisplay.copyWith(color: kInk, fontSize: 26)),
+            if (detail.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 3),
+                child: Text(
+                  detail,
+                  style: const TextStyle(color: kInk, fontWeight: FontWeight.w600),
                 ),
-            ],
-          )
-        else
-          Text(
-            tx('Oda sahibi yeni oyunu başlatabilir.', 'The host can start another game.'),
-            style: const TextStyle(color: kInk),
-          ),
-      ],
-    ),
-  );
+              ),
+            const SizedBox(height: 12),
+            if (session.isHost)
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                children: [
+                  FilledButton(
+                    style: FilledButton.styleFrom(backgroundColor: kInk, foregroundColor: kPaper),
+                    onPressed: session.rematch,
+                    child: Text(tx('Tekrar oyna', 'Play again')),
+                  ),
+                  if (session.hasRoom)
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: kInk,
+                        side: const BorderSide(color: kInk, width: 1.5),
+                      ),
+                      onPressed: session.backToLobby,
+                      child: Text(tx('Odaya dön', 'Back to the room')),
+                    ),
+                ],
+              )
+            else
+              Text(
+                tx('Oda sahibi yeni oyunu başlatabilir.', 'The host can start another game.'),
+                style: const TextStyle(color: kInk),
+              ),
+          ],
+        ),
+      );
 }
 
 class _Lobby extends StatelessWidget {
@@ -282,7 +323,7 @@ class _Lobby extends StatelessWidget {
               child: Column(children: [for (final (i, m) in members.indexed) _member(i, m, info)]),
             ),
             const SizedBox(height: 10),
-            if (s.isHost && members.length < info.maxPlayers) ...[
+            if (s.isHost && info.bots && members.length < info.maxPlayers) ...[
               OptionTile(
                 icon: Icons.smart_toy,
                 title: tx('Bot ekle', 'Add a bot'),
@@ -295,7 +336,7 @@ class _Lobby extends StatelessWidget {
             if (s.isHost)
               FilledButton(
                 style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
-                onPressed: enough ? s.start : null,
+                onPressed: enough ? () => s.start(language) : null,
                 child: Text(
                   enough
                       ? tx('Oyunu başlat', 'Start the game')
@@ -316,6 +357,9 @@ class _Lobby extends StatelessWidget {
 
   static bool _light(int i, GameInfo info) => info.id == 'colony' ? i == 2 : i == 0;
 
+  static String _role(int i, int players) =>
+      i < (players < 4 ? 1 : 2) ? tx('ipucu verir', 'gives clues') : tx('tahmin eder', 'guesses');
+
   Widget _member(int i, Json m, GameInfo info) {
     final bot = m['bot'] as int?;
     final plays = i < info.maxPlayers;
@@ -332,9 +376,11 @@ class _Lobby extends StatelessWidget {
                 shape: BoxShape.circle,
                 color: !plays
                     ? kLine
-                    : info.id == 'colony'
-                    ? kSeatColors[i]
-                    : (i == 0 ? kPaper : const Color(0xFF26262C)),
+                    : info.id == 'words'
+                        ? kOwnerColors[s.members.length < 4 ? 0 : i % 2]
+                        : info.id == 'colony'
+                            ? kSeatColors[i]
+                            : (i == 0 ? kPaper : const Color(0xFF26262C)),
               ),
               child: bot == null
                   ? null
@@ -350,6 +396,8 @@ class _Lobby extends StatelessWidget {
             ),
             if (!plays)
               Text(tx('izleyici', 'watching'), style: const TextStyle(color: kSoft))
+            else if (info.id == 'words')
+              Text(_role(i, s.members.length), style: const TextStyle(color: kSoft))
             else if (m['host'] == true)
               Text(tx('oda sahibi', 'host'), style: const TextStyle(color: kSoft)),
             if (bot != null && s.isHost)

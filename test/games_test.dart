@@ -6,6 +6,9 @@ import 'package:boardgames/engine/catan.dart';
 import 'package:boardgames/engine/checkers.dart';
 import 'package:boardgames/engine/chess.dart';
 import 'package:boardgames/engine/game.dart';
+import 'package:boardgames/engine/hidden_words.dart';
+import 'package:boardgames/engine/word_list.dart';
+import 'package:boardgames/engine/sound_cues.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 int perft(ChessGame g, int depth) {
@@ -252,7 +255,7 @@ void main() {
     /// Plays one whole game; every bot move must be legal.
     Game playOut(String id, List<int> levels, int seed) {
       final rng = Random(seed);
-      final g = id == 'colony' ? CatanGame(levels.length, random: rng) : gameCatalog[id]!.create(2);
+      final g = id == 'colony' ? CatanGame(levels.length, random: rng) : gameCatalog[id]!.create(2, 'en');
       for (var i = 0; !g.over; i++) {
         if (i > 9000) throw StateError('the game does not end');
         final p = g.waitingFor.first;
@@ -273,6 +276,132 @@ void main() {
         expect(playOut(id, [0, 1], 1).winner, 1);
         expect(playOut(id, [1, 0], 2).winner, 0);
       }
+    });
+  });
+
+  group('hidden words', () {
+    int find(HiddenWordsGame g, int owner) =>
+        [for (var i = 0; i < 25; i++) i].firstWhere((i) => g.key[i] == owner && !g.open[i]);
+    int giver(HiddenWordsGame g) => g.waitingFor.single;
+    void clue(HiddenWordsGame g, [int n = 1]) => g.apply(giver(g), {'a': 'clue', 'w': 'qwxz', 'n': n});
+
+    test('has enough words in both languages', () {
+      for (final l in ['tr', 'en']) {
+        expect(wordList(l).length > 240, true);
+        expect(wordList(l).every((w) => w.length > 1 && w.length < 12), true);
+      }
+    });
+
+    test('only the clue givers see the key', () {
+      final g = HiddenWordsGame(5, 'tr', random: Random(1));
+      for (var seat = -1; seat < 5; seat++) {
+        final seen = (g.view(seat)['key'] as List).where((k) => k != -1).length;
+        expect(seen, seat == 0 || seat == 1 ? 25 : 0);
+      }
+      expect((g.remaining(g.turn), g.remaining(1 - g.turn)), (9, 8));
+    });
+
+    test('clues must be one word that is not on the table', () {
+      final g = HiddenWordsGame(4, 'tr', random: Random(2));
+      final s = giver(g);
+      for (final bad in ['iki kelime', '', g.words[3], g.words[3].toUpperCase(), '${g.words[4]}lar']) {
+        expect(() => g.apply(s, {'a': 'clue', 'w': bad, 'n': 2}), refused);
+      }
+      expect(() => g.apply(s + 2, {'a': 'clue', 'w': 'qwxz', 'n': 2}), refused);
+      clue(g);
+      expect(g.waitingFor, [s + 2]);
+    });
+
+    test('a team may go on while it is right, up to one extra word', () {
+      final g = HiddenWordsGame(4, 'en', random: Random(3));
+      final t = g.turn;
+      clue(g, 1);
+      final p = g.waitingFor.single;
+      expect(() => g.apply(p, {'a': 'pass'}), refused);
+      g.apply(p, {'a': 'guess', 'i': find(g, t)});
+      expect(g.turn, t);
+      g.apply(p, {'a': 'guess', 'i': find(g, t)});
+      expect((g.turn, g.clue), (1 - t, null));
+      clue(g, 3);
+      g.apply(g.waitingFor.single, {'a': 'guess', 'i': find(g, 2)});
+      expect(g.turn, t);
+    });
+
+    test('the trap loses and the last word wins', () {
+      final trap = HiddenWordsGame(4, 'en', random: Random(4));
+      final t = trap.turn;
+      clue(trap);
+      trap.apply(trap.waitingFor.single, {'a': 'guess', 'i': find(trap, 3)});
+      expect((trap.over, trap.winnerTeam, trap.trapped), (true, 1 - t, true));
+
+      final g = HiddenWordsGame(4, 'en', random: Random(5));
+      final w = g.turn;
+      clue(g, 9);
+      while (!g.over) {
+        g.apply(g.waitingFor.single, {'a': 'guess', 'i': find(g, w)});
+      }
+      expect(g.winnerTeam, w);
+    });
+
+    test('a lone team races against the other side', () {
+      final g = HiddenWordsGame(2, 'tr', random: Random(6));
+      while (!g.over) {
+        g.apply(0, {'a': 'clue', 'w': 'qwxz', 'n': 1});
+        g.apply(1, {'a': 'guess', 'i': find(g, 2)});
+        if (g.remaining(1) == 1) break;
+      }
+      expect(g.remaining(1), 1);
+      g.apply(0, {'a': 'clue', 'w': 'qwxz', 'n': 1});
+      g.apply(1, {'a': 'guess', 'i': find(g, 0)});
+      g.apply(1, {'a': 'pass'});
+      expect((g.over, g.winnerTeam, g.winner), (true, 1, null));
+    });
+  });
+
+  group('sounds', () {
+    /// Plays bots against each other and collects (move, sounds) pairs.
+    List<(Json, List<String>)> listen(String id, int players, int seed, {int? seat}) {
+      final rng = Random(seed);
+      final g = id == 'colony' ? CatanGame(players, random: rng) : gameCatalog[id]!.create(2, 'en');
+      final out = <(Json, List<String>)>[];
+      Json look() => jsonDecode(jsonEncode(g.view(seat ?? 0))) as Json;
+      while (!g.over) {
+        final p = g.waitingFor.first;
+        final before = look();
+        final m = botMove(id, botView(g, p), p, 1, Duration.zero, rng);
+        g.apply(p, m);
+        out.add((m, soundsBetween(id, before, look(), seat)));
+      }
+      return out;
+    }
+
+    test('every chess and checkers move is heard', () {
+      for (final (id, quiet, take) in [('chess', 'move', 'capture'), ('checkers', 'slide', 'hop')]) {
+        final all = listen(id, 2, 5);
+        expect(all.every((x) => x.$2.isNotEmpty), true);
+        final heard = {for (final x in all) x.$2.first};
+        expect(heard.contains(quiet) && heard.contains(take), true);
+        expect(all.last.$2.last, 'win');
+      }
+    });
+
+    test('colony actions have their own sounds', () {
+      final all = listen('colony', 3, 4, seat: 1);
+      const wanted = {
+        'roll': 'dice',
+        'road': 'road',
+        'settle': 'house',
+        'city': 'city',
+        'robber': 'robber',
+        'bank': 'trade',
+        'buy': 'card',
+      };
+      for (final (m, sounds) in all) {
+        final w = wanted[m['a']];
+        if (w != null) expect(sounds.contains(w), true);
+        expect(sounds.every(kSounds.contains), true);
+      }
+      expect(all.any((x) => x.$2.contains('turn')), true);
     });
   });
 }

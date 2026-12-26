@@ -39,7 +39,7 @@ abstract class GameSession extends ChangeNotifier {
 
 /// Everyone on this device, or one person against bots.
 class LocalSession extends GameSession {
-  LocalSession(this.gameId, this.names, {this.levels = const {}}) {
+  LocalSession(this.gameId, this.names, {this.levels = const {}, this.language = 'en'}) {
     _start();
   }
 
@@ -50,12 +50,13 @@ class LocalSession extends GameSession {
 
   /// Bot seats and their difficulty.
   Map<int, int> levels;
+  final String language;
   late Game _game;
   late Json _view;
   late BotDriver _bots;
 
   void _start() {
-    _game = gameCatalog[gameId]!.create(names.length);
+    _game = gameCatalog[gameId]!.create(names.length, language);
     _bots = BotDriver(gameId, _game, levels, _changed);
     _refresh();
     _bots.poke();
@@ -99,8 +100,9 @@ class LocalSession extends GameSession {
   void rematch() {
     _bots.stop();
     // Whoever went first goes last next time.
-    names = [...names.skip(1), names.first];
-    levels = levels.map((s, l) => MapEntry((s - 1 + names.length) % names.length, l));
+    final k = gameCatalog[gameId]!.shift(names.length);
+    names = [...names.skip(k), ...names.take(k)];
+    levels = levels.map((s, l) => MapEntry((s - k + names.length) % names.length, l));
     _start();
     notifyListeners();
   }
@@ -221,9 +223,8 @@ class OnlineSession extends GameSession {
     state = LinkState.open;
     _raw(_hello);
     // Long thinking must not look like an empty room to the server's host.
-    _keepAlive ??= lanCode == null
-        ? Timer.periodic(const Duration(minutes: 2), (_) => _raw({'t': 'ping'}))
-        : null;
+    _keepAlive ??=
+        lanCode == null ? Timer.periodic(const Duration(minutes: 2), (_) => _raw({'t': 'ping'})) : null;
   }
 
   void _onText(String text) {
@@ -309,7 +310,7 @@ class OnlineSession extends GameSession {
   void rematch() => _raw({'t': 'again'});
   @override
   void backToLobby() => _raw({'t': 'lobby'});
-  void start() => _raw({'t': 'start'});
+  void start(String language) => _raw({'t': 'start', 'lang': language});
   void chooseGame(String id) => _raw({'t': 'game', 'id': id});
   void addBot(int level) => _raw({'t': 'bot', 'level': level});
   void setLevel(int member, int level) => _raw({'t': 'level', 'i': member, 'level': level});

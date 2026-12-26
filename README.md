@@ -1,6 +1,6 @@
 # Boardgames
 
-Arkadaşlarla telefonda ve bilgisayarda oynanan masa oyunları: satranç, dama ve Koloni (2-6 kişilik, altıgen adada yerleşme ve takas oyunu).
+Arkadaşlarla telefonda ve bilgisayarda oynanan masa oyunları: satranç, dama, Koloni (2-6 kişilik, altıgen adada yerleşme ve takas oyunu) ve Gizli Kelimeler (2-10 kişilik, takımlarla ipucu oyunu).
 
 ## Kurulum
 
@@ -28,6 +28,8 @@ Bilgisayarda denemek için: `dart run bin/server.dart 8080`
 - `lib/engine`: oyun kuralları ve botlar (arayüzden bağımsız)
 - `lib/net`: odalar, sunucu, bağlantı
 - `lib/ui`: ekranlar ve çizimler
+- `assets/sounds`: ses efektleri; `tool/make_sounds.py` üretir
+- `tool/make_icon.py`: uygulama simgesini üretir
 - `test`: `flutter test`
 
 Yeni oyun eklemek için `Game` sınıfını uygula, `gameCatalog` listesine ekle ve ekranını `lib/ui/match.dart` içinde bağla.

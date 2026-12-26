@@ -1,6 +1,7 @@
 import 'catan.dart';
 import 'checkers.dart';
 import 'chess.dart';
+import 'hidden_words.dart';
 
 /// Thrown when a move is not allowed. Carries the text in both app languages.
 class GameError implements Exception {
@@ -36,17 +37,27 @@ abstract class Game {
 }
 
 class GameInfo {
-  const GameInfo(this.id, this.minPlayers, this.maxPlayers, this.create);
+  const GameInfo(this.id, this.minPlayers, this.maxPlayers, this.create, {this.bots = true});
   final String id;
   final int minPlayers;
   final int maxPlayers;
-  final Game Function(int players) create;
+
+  /// [language] is 'tr' or 'en'; only games with words of their own use it.
+  final Game Function(int players, String language) create;
+
+  /// Whether the computer can play this game.
+  final bool bots;
+
+  /// How many places everybody moves up for a rematch. In the word game two,
+  /// so that teams stay together and somebody new gives the clues.
+  int shift(int players) => id == 'words' && players >= 4 ? 2 : 1;
 }
 
 final Map<String, GameInfo> gameCatalog = {
-  'chess': GameInfo('chess', 2, 2, (_) => ChessGame()),
-  'checkers': GameInfo('checkers', 2, 2, (_) => CheckersGame()),
-  'colony': GameInfo('colony', 2, 6, (n) => CatanGame(n)),
+  'chess': GameInfo('chess', 2, 2, (n, l) => ChessGame()),
+  'checkers': GameInfo('checkers', 2, 2, (n, l) => CheckersGame()),
+  'colony': GameInfo('colony', 2, 6, (n, l) => CatanGame(n)),
+  'words': GameInfo('words', 2, 10, (n, l) => HiddenWordsGame(n, l), bots: false),
 };
 
 /// Shared by the two-player abstract games: resigning, draw offers, results.
@@ -102,12 +113,12 @@ mixin DuelRules on Game {
   bool countPosition(String key) => (seen[key] = (seen[key] ?? 0) + 1) >= 3;
 
   Json duelJson() => {
-    'turn': turn,
-    'draw': drawOfferBy,
-    'over': isOver,
-    'winner': winnerSeat,
-    'reason': reason,
-  };
+        'turn': turn,
+        'draw': drawOfferBy,
+        'over': isOver,
+        'winner': winnerSeat,
+        'reason': reason,
+      };
 
   void readDuel(Json j) {
     turn = j['turn'] as int;
