@@ -1,0 +1,7 @@
+analyzer:
+  errors:
+    # Newer Flutter versions suggest a separate material package; the import
+    # used here works in all of them.
+    deprecated_member_use: ignore
+  language:
+    strict-casts: true

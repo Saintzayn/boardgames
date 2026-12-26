@@ -1,0 +1,247 @@
+import 'dart:math';
+
+import '../engine/game.dart';
+
+/// One connected device, whatever the transport is.
+abstract class Peer {
+  void send(Json message);
+}
+
+class Member {
+  Member(this.name, this.token, this.peer);
+  final String name;
+
+  /// Secret kept by the device so it can take its seat back after a drop.
+  final String token;
+  Peer? peer;
+}
+
+class Room {
+  Room(this.code);
+  final String code;
+  final List<Member> members = [];
+  String game = 'chess';
+  Game? match;
+
+  /// Members seated in the running match, by seat number.
+  List<Member> seats = [];
+  Member? host;
+  DateTime emptySince = DateTime.now();
+
+  GameInfo get info => gameCatalog[game]!;
+
+  Json describe(Member m) => {
+    't': 'room',
+    'code': code,
+    'game': game,
+    'playing': match != null,
+    'me': members.indexOf(m),
+    'members': [
+      for (final x in members) {'name': x.name, 'on': x.peer != null, 'host': x == host},
+    ],
+    'seat': seats.indexOf(m),
+    'seats': [
+      for (final x in seats) {'name': x.name, 'on': x.peer != null},
+    ],
+  };
+
+  void broadcastRoom() {
+    for (final m in members) {
+      m.peer?.send(describe(m));
+    }
+  }
+
+  void sendState(Member m) {
+    final g = match;
+    if (g != null) m.peer?.send({'t': 'state', 'game': game, 'view': g.view(seats.indexOf(m))});
+  }
+
+  void broadcastState() => members.forEach(sendState);
+
+  /// The host keeps the role while connected; otherwise the next in line gets it.
+  void fixHost() {
+    if (host == null || !members.contains(host) || host!.peer == null) {
+      host = members.where((m) => m.peer != null).firstOrNull ?? host;
+    }
+  }
+}
+
+/// Owns the rooms and is the only place where game state changes, so clients
+/// cannot cheat: they send moves and receive only what their seat may see.
+class Hub {
+  Hub({this.fixedCode});
+
+  /// Set when a player's own device hosts: there is one room with this code.
+  final String? fixedCode;
+  final Map<String, Room> rooms = {};
+  final Map<Peer, (Room, Member)> _where = {};
+  final Random _rng = Random.secure();
+
+  static const maxRooms = 500;
+  static const maxMembers = 10;
+
+  void onMessage(Peer peer, Json msg) {
+    try {
+      _handle(peer, msg);
+    } on GameError catch (e) {
+      peer.send({'t': 'error', 'tr': e.tr, 'en': e.en});
+    } catch (_) {
+      peer.send({'t': 'error', 'tr': 'Geçersiz istek.', 'en': 'Invalid request.'});
+    }
+  }
+
+  void onClose(Peer peer) {
+    final at = _where.remove(peer);
+    if (at == null) return;
+    final (room, member) = at;
+    if (member.peer == peer) member.peer = null;
+    if (room.match == null) room.members.remove(member);
+    _after(room);
+  }
+
+  /// Drops rooms nobody has been in for a while.
+  void sweep([Duration idle = const Duration(minutes: 30)]) {
+    final now = DateTime.now();
+    rooms.removeWhere(
+      (_, r) => r.members.every((m) => m.peer == null) && now.difference(r.emptySince) > idle,
+    );
+  }
+
+  void _after(Room room) {
+    room.fixHost();
+    if (room.members.every((m) => m.peer == null)) room.emptySince = DateTime.now();
+    room.broadcastRoom();
+  }
+
+  String _newCode() {
+    const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    while (true) {
+      final c = List.generate(4, (_) => letters[_rng.nextInt(letters.length)]).join();
+      if (!rooms.containsKey(c)) return c;
+    }
+  }
+
+  void _handle(Peer peer, Json msg) {
+    final type = msg['t'];
+    if (type == 'create' || type == 'join') {
+      if (_where.containsKey(peer)) return;
+      return _enter(peer, msg, type == 'create');
+    }
+    final at = _where[peer];
+    if (at == null) throw const GameError('Bir odada değilsin.', 'You are not in a room.');
+    final (room, me) = at;
+
+    void hostOnly() {
+      if (room.host != me) {
+        throw const GameError('Bunu yalnız oda sahibi yapabilir.', 'Only the host can do that.');
+      }
+    }
+
+    switch (type) {
+      case 'move':
+        final g = room.match;
+        if (g == null) throw const GameError('Oyun başlamadı.', 'The game has not started.');
+        try {
+          g.apply(room.seats.indexOf(me), (msg['m'] as Map).cast<String, dynamic>());
+        } finally {
+          room.broadcastState();
+        }
+      case 'game':
+        hostOnly();
+        if (room.match != null || !gameCatalog.containsKey(msg['id'])) return;
+        room.game = msg['id'] as String;
+        room.broadcastRoom();
+      case 'up':
+        // Seats are given in list order, so moving someone up reseats them.
+        hostOnly();
+        final i = msg['i'] as int;
+        if (room.match != null || i < 1 || i >= room.members.length) return;
+        room.members.insert(i - 1, room.members.removeAt(i));
+        room.broadcastRoom();
+      case 'start':
+        hostOnly();
+        if (room.match != null) return;
+        final ready = room.members.where((m) => m.peer != null).toList();
+        if (ready.length < room.info.minPlayers) {
+          throw GameError(
+            'En az ${room.info.minPlayers} oyuncu gerekli.',
+            'You need at least ${room.info.minPlayers} players.',
+          );
+        }
+        room.seats = ready.take(room.info.maxPlayers).toList();
+        _begin(room);
+      case 'again':
+        hostOnly();
+        if (room.match?.over != true) return;
+        // Whoever went first goes last next time.
+        room.seats = [...room.seats.skip(1), room.seats.first];
+        _begin(room);
+      case 'lobby':
+        hostOnly();
+        room.match = null;
+        room.seats = [];
+        room.members.removeWhere((m) => m.peer == null);
+        room.broadcastRoom();
+      case 'leave':
+        _where.remove(peer);
+        me.peer = null;
+        if (!room.seats.contains(me)) room.members.remove(me);
+        _after(room);
+        peer.send({'t': 'left'});
+    }
+  }
+
+  void _begin(Room room) {
+    room.match = room.info.create(room.seats.length);
+    room.broadcastRoom();
+    room.broadcastState();
+  }
+
+  void _enter(Peer peer, Json msg, bool create) {
+    var name = '${msg['name'] ?? ''}'.trim();
+    if (name.isEmpty) throw const GameError('Bir isim yaz.', 'Enter a name.');
+    if (name.length > 16) name = name.substring(0, 16);
+    final token = '${msg['token'] ?? ''}';
+    if (token.length < 8 || token.length > 64) {
+      throw const GameError('Geçersiz istek.', 'Invalid request.');
+    }
+    Room? room;
+    if (fixedCode != null) {
+      room = rooms.putIfAbsent(fixedCode!, () => Room(fixedCode!));
+    } else if (create) {
+      sweep();
+      if (rooms.length >= maxRooms) {
+        throw const GameError('Sunucu dolu.', 'The server is full.');
+      }
+      final code = _newCode();
+      room = rooms[code] = Room(code);
+    } else {
+      room = rooms['${msg['code'] ?? ''}'.toUpperCase()];
+      if (room == null) throw const GameError('Böyle bir oda yok.', 'There is no such room.');
+    }
+
+    var member = room.members.where((m) => m.token == token).firstOrNull;
+    if (member != null) {
+      // Same device coming back: replace the old connection.
+      final old = member.peer;
+      if (old != null) _where.remove(old);
+      member.peer = peer;
+    } else {
+      if (room.members.length >= maxMembers) {
+        throw const GameError('Oda dolu.', 'The room is full.');
+      }
+      final base = name;
+      for (var i = 2; room.members.any((m) => m.name == name); i++) {
+        name = '$base $i';
+      }
+      member = Member(name, token, peer);
+      room.members.add(member);
+    }
+    _where[peer] = (room, member);
+    if (create && msg['game'] is String && gameCatalog.containsKey(msg['game']) && room.match == null) {
+      room.game = msg['game'] as String;
+    }
+    _after(room);
+    room.sendState(member);
+  }
+}

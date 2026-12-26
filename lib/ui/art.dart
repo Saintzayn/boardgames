@@ -1,0 +1,548 @@
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../engine/catan.dart';
+import 'theme.dart';
+
+/// Everything here is drawn by code: there are no image assets.
+
+const List<Color> kTerrain = [
+  Color(0xFF3C7D50),
+  Color(0xFFC2603B),
+  Color(0xFF94C254),
+  Color(0xFFEDC04A),
+  Color(0xFF8790A2),
+  Color(0xFFDCC58E),
+];
+const Color kSea = Color(0xFF3F97B5);
+const Color kSeaDeep = Color(0xFF2F7F9C);
+
+Paint _fill(Color c) => Paint()..color = c;
+Paint _stroke(Color c, double w) => Paint()
+  ..color = c
+  ..style = PaintingStyle.stroke
+  ..strokeWidth = w
+  ..strokeCap = StrokeCap.round
+  ..strokeJoin = StrokeJoin.round;
+
+Path hexPath(Offset c, double r) {
+  final p = Path();
+  for (var i = 0; i < 6; i++) {
+    final o = c + Offset(sin(pi / 3 * i), -cos(pi / 3 * i)) * r;
+    i == 0 ? p.moveTo(o.dx, o.dy) : p.lineTo(o.dx, o.dy);
+  }
+  return p..close();
+}
+
+void _tree(Canvas c, Offset o, double s, Color col) {
+  c.drawRect(
+    Rect.fromCenter(center: o + Offset(0, s * .42), width: s * .14, height: s * .24),
+    _fill(const Color(0xFF6B4A2E)),
+  );
+  for (var i = 0; i < 2; i++) {
+    final y = o.dy + (i == 0 ? .32 : 0.02) * s, w = s * (i == 0 ? .36 : .28);
+    c.drawPath(
+      Path()
+        ..moveTo(o.dx - w, y)
+        ..lineTo(o.dx + w, y)
+        ..lineTo(o.dx, y - s * .52)
+        ..close(),
+      _fill(col),
+    );
+  }
+}
+
+void _sheep(Canvas c, Offset o, double s) {
+  final legs = _stroke(const Color(0xFF3B3B3B), s * .08);
+  c.drawLine(o + Offset(-s * .16, s * .12), o + Offset(-s * .16, s * .36), legs);
+  c.drawLine(o + Offset(s * .14, s * .12), o + Offset(s * .14, s * .36), legs);
+  final wool = _fill(const Color(0xFFFDFBF3));
+  for (final d in const [(-.22, 0.0), (0.0, -.1), (.2, 0.0), (0.0, .08)]) {
+    c.drawCircle(o + Offset(d.$1 * s, d.$2 * s), s * .19, wool);
+  }
+  c.drawOval(
+    Rect.fromCenter(center: o + Offset(-s * .4, -s * .04), width: s * .22, height: s * .28),
+    _fill(const Color(0xFF3B3B3B)),
+  );
+}
+
+void _brick(Canvas c, Offset o, double s) {
+  void b(double x, double y) {
+    final r = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: o + Offset(x * s, y * s), width: s * .44, height: s * .22),
+      Radius.circular(s * .04),
+    );
+    c.drawRRect(r, _fill(const Color(0xFFE58A5E)));
+    c.drawRRect(r, _stroke(const Color(0xFF7E351C), s * .04));
+  }
+
+  b(-.23, .2);
+  b(.23, .2);
+  b(0, -.04);
+}
+
+void _wheat(Canvas c, Offset o, double s, Color col) {
+  final st = _stroke(col, s * .06);
+  for (final a in const [-.32, 0.0, .32]) {
+    final top = o + Offset(sin(a) * s * .8, -s * .42 * cos(a));
+    final foot = o + Offset(0, s * .42);
+    c.drawLine(foot, top, st);
+    for (var i = 0; i < 3; i++) {
+      final p = Offset.lerp(top, foot, i * .15)!;
+      for (final side in const [-1, 1]) {
+        c.drawOval(
+          Rect.fromCenter(center: p + Offset(side * s * .07, 0), width: s * .1, height: s * .16),
+          _fill(col),
+        );
+      }
+    }
+  }
+}
+
+void _ore(Canvas c, Offset o, double s) {
+  void peak(double x, double h, double w, Color col) {
+    final base = o.dy + s * .34;
+    final p = Offset(o.dx + x * s, base - h * s);
+    c.drawPath(
+      Path()
+        ..moveTo(p.dx - w * s, base)
+        ..lineTo(p.dx, p.dy)
+        ..lineTo(p.dx + w * s, base)
+        ..close(),
+      _fill(col),
+    );
+    c.drawPath(
+      Path()
+        ..moveTo(p.dx, p.dy)
+        ..lineTo(p.dx - w * s * .34, p.dy + h * s * .34)
+        ..lineTo(p.dx, p.dy + h * s * .24)
+        ..lineTo(p.dx + w * s * .34, p.dy + h * s * .34)
+        ..close(),
+      _fill(const Color(0xFFF4F5F8)),
+    );
+  }
+
+  peak(.2, .5, .3, const Color(0xFF4C5468));
+  peak(-.14, .72, .36, const Color(0xFF5F687F));
+}
+
+/// The symbol of one resource, about [s] wide.
+void drawResource(Canvas c, int r, Offset o, double s) {
+  switch (r) {
+    case 0:
+      _tree(c, o, s, const Color(0xFF1F5535));
+    case 1:
+      _brick(c, o, s);
+    case 2:
+      _sheep(c, o + Offset(s * .06, 0), s);
+    case 3:
+      _wheat(c, o, s, const Color(0xFF9A6410));
+    case 4:
+      _ore(c, o, s);
+  }
+}
+
+/// A terrain tile with side [r].
+void drawTile(Canvas c, int terrain, Offset o, double r) {
+  c.drawPath(hexPath(o, r), _fill(const Color(0xFFEADFBE)));
+  final p = hexPath(o, r * .94);
+  c.drawPath(p, _fill(kTerrain[terrain]));
+  c.save();
+  c.clipPath(p);
+  final shade = _fill(const Color(0x14000000));
+  c.drawOval(Rect.fromCenter(center: o + Offset(0, r * 1.05), width: r * 2.2, height: r * 1.1), shade);
+  switch (terrain) {
+    case 0:
+      for (final d in const [(-.42, -.42), (.42, -.42), (0.0, -.6), (-.58, .3), (.58, .3), (0.0, .66)]) {
+        _tree(c, o + Offset(d.$1 * r, d.$2 * r), r * .4, const Color(0xFF23593A));
+      }
+    case 1:
+      for (final d in const [(-.3, -.46), (.32, -.5), (0.0, .7)]) {
+        _brick(c, o + Offset(d.$1 * r, d.$2 * r), r * .42);
+      }
+    case 2:
+      for (final d in const [(-.26, -.48), (.36, -.4), (-.5, .36), (.18, .68)]) {
+        _sheep(c, o + Offset(d.$1 * r, d.$2 * r), r * .32);
+      }
+    case 3:
+      for (final d in const [(-.4, -.4), (0.0, -.58), (.4, -.4), (-.6, .26), (.6, .26), (0.0, .7)]) {
+        _wheat(c, o + Offset(d.$1 * r, d.$2 * r), r * .36, const Color(0xFFB07A17));
+      }
+    case 4:
+      _ore(c, o + Offset(-r * .05, -r * .5), r * .8);
+      _ore(c, o + Offset(r * .1, r * .66), r * .42);
+    case 5:
+      final st = _stroke(const Color(0xFFBFA266), r * .05);
+      for (final y in const [-.42, .06, .5]) {
+        c.drawPath(
+          Path()
+            ..moveTo(o.dx - r * .55, o.dy + y * r)
+            ..quadraticBezierTo(o.dx - r * .25, o.dy + (y - .22) * r, o.dx, o.dy + y * r)
+            ..quadraticBezierTo(o.dx + r * .25, o.dy + (y + .22) * r, o.dx + r * .55, o.dy + y * r),
+          st,
+        );
+      }
+  }
+  c.restore();
+}
+
+void drawText(
+  Canvas c,
+  String s,
+  Offset o,
+  double size,
+  Color col, {
+  String font = 'Figtree',
+  FontWeight weight = FontWeight.w800,
+}) {
+  final t = TextPainter(
+    text: TextSpan(
+      text: s,
+      style: TextStyle(fontFamily: font, fontSize: size, color: col, fontWeight: weight, height: 1),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  t.paint(c, o - Offset(t.width / 2, t.height / 2));
+}
+
+void drawNumber(Canvas c, int n, Offset o, double r) {
+  final hot = n == 6 || n == 8;
+  final col = hot ? const Color(0xFFC42B1F) : kInk;
+  c.drawCircle(o + Offset(0, r * .03), r * .33, _fill(const Color(0x33000000)));
+  c.drawCircle(o, r * .32, _fill(const Color(0xFFFBF6E6)));
+  drawText(c, '$n', o - Offset(0, r * .05), r * .34, col);
+  final dots = 6 - (7 - n).abs();
+  for (var i = 0; i < dots; i++) {
+    c.drawCircle(o + Offset((i - (dots - 1) / 2) * r * .075, r * .185), r * .027, _fill(col));
+  }
+}
+
+Color _edgeOf(Color c) => c.computeLuminance() > .6 ? const Color(0xFF4A4638) : const Color(0xFFFFFFFF);
+
+void drawHouse(Canvas c, Offset o, double s, Color col) {
+  final p = Path()
+    ..moveTo(o.dx - s * .5, o.dy + s * .5)
+    ..lineTo(o.dx - s * .5, o.dy - s * .1)
+    ..lineTo(o.dx, o.dy - s * .6)
+    ..lineTo(o.dx + s * .5, o.dy - s * .1)
+    ..lineTo(o.dx + s * .5, o.dy + s * .5)
+    ..close();
+  c.drawPath(p, _stroke(_edgeOf(col), s * .24));
+  c.drawPath(p, _fill(col));
+}
+
+void drawCity(Canvas c, Offset o, double s, Color col) {
+  final p = Path()
+    ..moveTo(o.dx - s * .75, o.dy + s * .5)
+    ..lineTo(o.dx - s * .75, o.dy - s * .45)
+    ..lineTo(o.dx - s * .35, o.dy - s * .85)
+    ..lineTo(o.dx + s * .05, o.dy - s * .45)
+    ..lineTo(o.dx + s * .05, o.dy - s * .1)
+    ..lineTo(o.dx + s * .75, o.dy - s * .1)
+    ..lineTo(o.dx + s * .75, o.dy + s * .5)
+    ..close();
+  c.drawPath(p, _stroke(_edgeOf(col), s * .24));
+  c.drawPath(p, _fill(col));
+  c.drawRect(
+    Rect.fromCenter(center: o + Offset(-s * .35, -s * .2), width: s * .2, height: s * .26),
+    _fill(_edgeOf(col).withValues(alpha: .8)),
+  );
+}
+
+void drawRoad(Canvas c, Offset a, Offset b, double w, Color col) {
+  final p = Offset.lerp(a, b, .17)!, q = Offset.lerp(a, b, .83)!;
+  c.drawLine(p, q, _stroke(_edgeOf(col), w * 1.55));
+  c.drawLine(p, q, _stroke(col, w));
+}
+
+void drawRobber(Canvas c, Offset o, double s) {
+  final body = Path()
+    ..moveTo(o.dx - s * .34, o.dy + s * .55)
+    ..quadraticBezierTo(o.dx - s * .3, o.dy - s * .1, o.dx, o.dy - s * .12)
+    ..quadraticBezierTo(o.dx + s * .3, o.dy - s * .1, o.dx + s * .34, o.dy + s * .55)
+    ..close();
+  final rim = _stroke(const Color(0xFFFBF6E6), s * .14);
+  c.drawPath(body, rim);
+  c.drawCircle(o - Offset(0, s * .3), s * .24, rim);
+  c.drawPath(body, _fill(const Color(0xFF23252B)));
+  c.drawCircle(o - Offset(0, s * .3), s * .24, _fill(const Color(0xFF23252B)));
+}
+
+void drawStone(Canvas c, Offset o, double r, bool white, bool king) {
+  final base = white ? const Color(0xFFF6EFDC) : const Color(0xFF2B2A30);
+  final rim = white ? const Color(0xFFC9B88F) : const Color(0xFF0F0F13);
+  final ring = white ? const Color(0xFFD9CBA6) : const Color(0xFF4A4852);
+  c.drawCircle(o + Offset(0, r * .12), r, _fill(const Color(0x40000000)));
+  c.drawCircle(o + Offset(0, r * .06), r, _fill(rim));
+  c.drawCircle(o - Offset(0, r * .04), r * .96, _fill(base));
+  c.drawCircle(o - Offset(0, r * .04), r * .68, _stroke(ring, r * .09));
+  if (king) {
+    final g = _fill(kSun);
+    final k = o - Offset(0, r * .02);
+    c.drawPath(
+      Path()
+        ..moveTo(k.dx - r * .42, k.dy + r * .28)
+        ..lineTo(k.dx - r * .5, k.dy - r * .26)
+        ..lineTo(k.dx - r * .2, k.dy - r * .02)
+        ..lineTo(k.dx, k.dy - r * .42)
+        ..lineTo(k.dx + r * .2, k.dy - r * .02)
+        ..lineTo(k.dx + r * .5, k.dy - r * .26)
+        ..lineTo(k.dx + r * .42, k.dy + r * .28)
+        ..close(),
+      g,
+    );
+    if (white) {
+      c.drawCircle(o - Offset(0, r * .04), r * .82, _stroke(kSun, r * .07));
+    }
+  }
+}
+
+const String _glyphs = '\u265F\u265E\u265D\u265C\u265B\u265A';
+
+/// [piece] uses the engine's codes (positive is white).
+void drawChessPiece(Canvas c, int piece, Offset o, double size) {
+  final g = _glyphs[piece.abs() - 1];
+  final white = piece > 0;
+  for (final outline in const [true, false]) {
+    final paint = outline
+        ? _stroke(white ? const Color(0xFF2B2A30) : const Color(0xFFF3EBD6), size * .055)
+        : _fill(white ? const Color(0xFFFFFBEF) : const Color(0xFF2B2A30));
+    final t = TextPainter(
+      text: TextSpan(
+        text: g,
+        style: TextStyle(fontFamily: 'Pieces', fontSize: size * .8, height: 1, foreground: paint),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    t.paint(c, o - Offset(t.width / 2, t.height / 2 - size * .09));
+  }
+}
+
+class _FnPainter extends CustomPainter {
+  _FnPainter(this.fn, this.key);
+  final void Function(Canvas, Size) fn;
+  final Object key;
+  @override
+  void paint(Canvas canvas, Size size) => fn(canvas, size);
+  @override
+  bool shouldRepaint(_FnPainter old) => old.key != key;
+}
+
+/// A small drawing; [id] says when it has to be redrawn.
+class Drawing extends StatelessWidget {
+  const Drawing(this.id, this.draw, {super.key, this.width, this.height});
+  final Object id;
+  final void Function(Canvas, Size) draw;
+  final double? width;
+  final double? height;
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size(width ?? double.infinity, height ?? width ?? double.infinity),
+    painter: _FnPainter(draw, id),
+  );
+}
+
+class ResourceIcon extends StatelessWidget {
+  const ResourceIcon(this.resource, {super.key, this.size = 22});
+  final int resource;
+  final double size;
+  @override
+  Widget build(BuildContext context) => Drawing(
+    (resource, size),
+    (c, s) => drawResource(c, resource, s.center(Offset.zero), size),
+    width: size,
+  );
+}
+
+class Die extends StatelessWidget {
+  const Die(this.value, {super.key, this.size = 40, this.red = false});
+  final int value;
+  final double size;
+  final bool red;
+  static const _pips = [
+    [(0, 0)],
+    [(-1, -1), (1, 1)],
+    [(-1, -1), (0, 0), (1, 1)],
+    [(-1, -1), (1, 1), (-1, 1), (1, -1)],
+    [(-1, -1), (1, 1), (-1, 1), (1, -1), (0, 0)],
+    [(-1, -1), (1, 1), (-1, 1), (1, -1), (-1, 0), (1, 0)],
+  ];
+  @override
+  Widget build(BuildContext context) => Drawing((value, red), (c, s) {
+    c.drawRRect(
+      RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(size * .2)),
+      _fill(red ? kCoral : kPaper),
+    );
+    for (final (x, y) in _pips[value - 1]) {
+      c.drawCircle(s.center(Offset(x * size * .26, y * size * .26)), size * .09, _fill(red ? kPaper : kInk));
+    }
+  }, width: size);
+}
+
+/// Lid art for the home screen.
+void drawLid(Canvas c, Size s, String game) {
+  c.save();
+  c.clipRect(Offset.zero & s);
+  switch (game) {
+    case 'chess':
+      c.drawRect(Offset.zero & s, _fill(const Color(0xFF5E8A7B)));
+      final q = max(s.height / 3, 56.0);
+      for (var y = 0; y * q < s.height; y++) {
+        for (var x = 0; x * q < s.width + q; x++) {
+          if ((x + y).isEven) {
+            c.drawRect(Rect.fromLTWH(s.width - (x + 1) * q, y * q, q, q), _fill(const Color(0xFF517A6D)));
+          }
+        }
+      }
+      final z = min(s.height * .86, 230.0);
+      drawChessPiece(c, -5, Offset(s.width - z * .98, s.height * .5), z * .86);
+      drawChessPiece(c, 2, Offset(s.width - z * .42, s.height * .56), z);
+    case 'checkers':
+      c.drawRect(Offset.zero & s, _fill(const Color(0xFFC0553A)));
+      final q = max(s.height / 3, 56.0);
+      final line = _stroke(const Color(0xFFA84630), 3);
+      for (var x = s.width; x > 0; x -= q) {
+        c.drawLine(Offset(x, 0), Offset(x, s.height), line);
+      }
+      for (var y = 0.0; y <= s.height; y += q) {
+        c.drawLine(Offset(0, y), Offset(s.width, y), line);
+      }
+      final r = q * .4;
+      for (final (x, y, w, k) in const [
+        (0, 0, false, false),
+        (1, 0, false, false),
+        (0, 1, true, true),
+        (2, 1, false, false),
+        (1, 2, true, false),
+        (0, 2, true, false),
+      ]) {
+        drawStone(c, Offset(s.width - (x + .5) * q, (y + .5) * q), r, w, k);
+      }
+    default:
+      c.drawRect(Offset.zero & s, _fill(kSea));
+      final r = max(s.height * .3, 48.0);
+      final w = r * sqrt(3);
+      final base = Offset(s.width - w * .55, s.height * .5);
+      for (final (x, y, t) in const [
+        (0.0, 0, 3),
+        (-1.0, 0, 0),
+        (.5, -1, 4),
+        (-.5, -1, 2),
+        (.5, 1, 1),
+        (-.5, 1, 4),
+        (-1.5, 1, 3),
+      ]) {
+        drawTile(c, t, base + Offset(x * w, y * r * 1.5), r);
+      }
+      drawNumber(c, 8, base, r);
+      drawNumber(c, 5, base - Offset(w, 0), r);
+      final v = base + Offset(-w / 2, -r / 2), v2 = base + Offset(-w / 2, r / 2);
+      drawRoad(c, v, v2, r * .15, kSeatColors[0]);
+      drawHouse(c, v, r * .3, kSeatColors[0]);
+      drawCity(c, v2 + Offset(0, r * .02), r * .32, kSeatColors[1]);
+  }
+  c.restore();
+}
+
+/// The colony board. [scale] is the hex side length in pixels.
+class ColonyPainter extends CustomPainter {
+  ColonyPainter(this.g, this.mode, this.spots, this.picked, this.color);
+  final CatanGame g;
+
+  /// 'corner', 'edge', 'hex' or '' when nothing can be tapped.
+  final String mode;
+  final List<int> spots;
+  final int? picked;
+  final Color color;
+
+  static double scaleFor(Size s) => min(s.width / 10.5, s.height / 9.9);
+  static Offset spot(Size s, String mode, int i) {
+    final t = Topology.i;
+    final k = scaleFor(s);
+    final p = switch (mode) {
+      'corner' => Offset(t.vx[i], t.vy[i]),
+      'edge' => Offset(
+        (t.vx[t.edges[i][0]] + t.vx[t.edges[i][1]]) / 2,
+        (t.vy[t.edges[i][0]] + t.vy[t.edges[i][1]]) / 2,
+      ),
+      _ => Offset(t.hexX[i], t.hexY[i]),
+    };
+    return s.center(p * k);
+  }
+
+  @override
+  void paint(Canvas c, Size s) {
+    final t = Topology.i;
+    final k = scaleFor(s);
+    Offset v(int i) => spot(s, 'corner', i);
+    Offset h(int i) => spot(s, 'hex', i);
+    c.drawPath(
+      (Path()..addPolygon([
+        for (var i = 0; i < 6; i++) s.center(Offset(cos(pi / 3 * i), sin(pi / 3 * i)) * 5.3 * k),
+      ], true)),
+      _fill(kSea)..strokeJoin = StrokeJoin.round,
+    );
+    for (var i = 0; i < 19; i++) {
+      c.drawPath(hexPath(h(i), k * 1.12), _fill(const Color(0xFF6FB9CF)));
+    }
+    for (final e in g.harbors.entries) {
+      final a = v(t.edges[e.key][0]), b = v(t.edges[e.key][1]);
+      final mid = Offset.lerp(a, b, .5)!;
+      final inland = h(t.edgeHexes[e.key][0]);
+      final o = mid + (mid - inland) * .62;
+      final dock = _stroke(const Color(0xFF7A5636), k * .09);
+      c.drawLine(a, o, dock);
+      c.drawLine(b, o, dock);
+      c.drawCircle(o, k * .37, _fill(const Color(0xFF7A5636)));
+      c.drawCircle(o, k * .32, _fill(kPaper));
+      if (e.value < 5) {
+        drawResource(c, e.value, o - Offset(0, k * .08), k * .36);
+        drawText(c, '2:1', o + Offset(0, k * .19), k * .17, kInk);
+      } else {
+        drawText(c, '3:1', o, k * .25, kInk);
+      }
+    }
+    for (var i = 0; i < 19; i++) {
+      drawTile(c, g.terrain[i], h(i), k);
+      if (g.numbers[i] > 0) drawNumber(c, g.numbers[i], h(i) + Offset(0, k * .06), k);
+    }
+    drawRobber(c, h(g.robber) + Offset(g.terrain[g.robber] == 5 ? 0 : k * .47, k * .05), k * .46);
+    for (final r in g.roads.entries) {
+      drawRoad(c, v(t.edges[r.key][0]), v(t.edges[r.key][1]), k * .14, kSeatColors[r.value]);
+    }
+    for (final x in g.settlements.entries) {
+      drawHouse(c, v(x.key), k * .32, kSeatColors[x.value]);
+    }
+    for (final x in g.cities.entries) {
+      drawCity(c, v(x.key), k * .34, kSeatColors[x.value]);
+    }
+    for (final i in spots) {
+      final o = spot(s, mode, i);
+      if (i == picked) continue;
+      if (mode == 'hex') {
+        c.drawPath(hexPath(o, k * .8), _stroke(kPaper.withValues(alpha: .85), k * .06));
+      } else {
+        c.drawCircle(o, k * .19, _fill(kInk.withValues(alpha: .55)));
+        c.drawCircle(o, k * .14, _fill(kSun));
+      }
+    }
+    final p = picked;
+    if (p != null) {
+      final o = spot(s, mode, p);
+      switch (mode) {
+        case 'edge':
+          drawRoad(c, v(t.edges[p][0]), v(t.edges[p][1]), k * .17, color);
+          c.drawCircle(o, k * .42, _stroke(kSun, k * .09));
+        case 'corner':
+          g.settlements.containsKey(p) ? drawCity(c, o, k * .38, color) : drawHouse(c, o, k * .36, color);
+          c.drawCircle(o, k * .48, _stroke(kSun, k * .09));
+        default:
+          c.drawPath(hexPath(o, k * .86), _stroke(kSun, k * .12));
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(ColonyPainter old) => true;
+}
