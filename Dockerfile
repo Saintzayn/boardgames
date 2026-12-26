@@ -3,7 +3,7 @@
 FROM dart:stable AS build
 WORKDIR /app
 COPY lib/engine lib/engine
-COPY lib/net/hub.dart lib/net/lan_code.dart lib/net/server.dart lib/net/
+COPY lib/net lib/net
 COPY bin bin
 RUN printf 'name: boardgames\npublish_to: none\nenvironment:\n  sdk: ^3.6.0\n' > pubspec.yaml \
  && dart pub get \

@@ -73,6 +73,8 @@ class _DuelViewState extends State<DuelView> with SingleTickerProviderStateMixin
     super.dispose();
   }
 
+  List<String> get _history => chess ? (_g as ChessGame).history : (_g as CheckersGame).history;
+
   bool _startsWith(List<int> m, List<int> p) {
     if (m.length < p.length) return false;
     for (var i = 0; i < p.length; i++) {
@@ -197,6 +199,7 @@ class _DuelViewState extends State<DuelView> with SingleTickerProviderStateMixin
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: active ? kInk : kPaper),
             ),
           ),
+          if (s.isBot(seat)) Icon(Icons.smart_toy, size: 18, color: active ? kInk : kMuted),
           if (!s.online(seat)) Icon(Icons.wifi_off, size: 18, color: active ? kInk : kMuted),
           const SizedBox(width: 8),
           if (chess)
@@ -367,7 +370,7 @@ class _DuelViewState extends State<DuelView> with SingleTickerProviderStateMixin
                       children: [
                         _player(top),
                         const SizedBox(height: 12),
-                        Expanded(child: chess ? _MoveList((_g as ChessGame).history) : const SizedBox()),
+                        Expanded(child: _MoveList(_history, chess)),
                         const SizedBox(height: 12),
                         controls,
                         const SizedBox(height: 12),
@@ -387,7 +390,17 @@ class _DuelViewState extends State<DuelView> with SingleTickerProviderStateMixin
               _player(top),
               const SizedBox(height: 8),
               Expanded(child: board),
-              const SizedBox(height: 8),
+              SizedBox(
+                height: 36,
+                child: ListView(
+                  reverse: true,
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (var i = _history.length - 1; i >= max(0, _history.length - 30); i--)
+                      Center(child: _Move(_history[i], chess, i.isEven, latest: i == _history.length - 1)),
+                  ],
+                ),
+              ),
               _player(1 - top),
               const SizedBox(height: 10),
               controls,
@@ -399,39 +412,87 @@ class _DuelViewState extends State<DuelView> with SingleTickerProviderStateMixin
   }
 }
 
+/// One move: the piece that moved, then where it went.
+class _Move extends StatelessWidget {
+  const _Move(this.text, this.chess, this.white, {this.latest = false});
+  final String text;
+  final bool chess;
+  final bool white;
+  final bool latest;
+
+  @override
+  Widget build(BuildContext context) {
+    final sign = white ? 1 : -1;
+    final letter = chess ? 'PNBRQK'.indexOf(text[0]) : (text[0] == 'K' ? 1 : 0);
+    final castling = chess && text[0] == 'O';
+    final piece = castling ? 6 : max(letter, 0) + 1;
+    final label = !castling && letter > 0 ? text.substring(1) : text;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(5, 3, 9, 3),
+      decoration: BoxDecoration(
+        color: latest ? kTile : Colors.transparent,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Drawing(
+            (piece, white, chess),
+            (c, s) => chess
+                ? drawChessPiece(c, piece * sign, s.center(Offset.zero), 27)
+                : drawStone(c, s.center(Offset.zero), 9.5, white, piece == 2),
+            width: 26,
+          ),
+          const SizedBox(width: 5),
+          Text(label, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+        ],
+      ),
+    );
+  }
+}
+
 class _MoveList extends StatelessWidget {
-  const _MoveList(this.moves);
+  const _MoveList(this.moves, this.chess);
   final List<String> moves;
+  final bool chess;
   @override
   Widget build(BuildContext context) => Container(
     decoration: BoxDecoration(color: kTableDeep, borderRadius: BorderRadius.circular(12)),
-    child: ListView(
-      reverse: true,
-      padding: const EdgeInsets.all(14),
-      children: [
-        for (var i = (moves.length - 1) ~/ 2; i >= 0 && moves.isNotEmpty; i--)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 3),
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 40,
-                  child: Text('${i + 1}.', style: const TextStyle(color: kMuted)),
-                ),
-                Expanded(
-                  child: Text(moves[i * 2], style: const TextStyle(fontWeight: FontWeight.w600)),
-                ),
-                Expanded(
-                  child: Text(
-                    i * 2 + 1 < moves.length ? moves[i * 2 + 1] : '',
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+    child: moves.isEmpty
+        ? Center(
+            child: Text(
+              tx('Hamleler burada görünecek.', 'Moves will appear here.'),
+              style: const TextStyle(color: kMuted),
+            ),
+          )
+        : ListView(
+            reverse: true,
+            padding: const EdgeInsets.all(10),
+            children: [
+              for (var i = (moves.length - 1) ~/ 2; i >= 0; i--)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 1),
+                  child: Row(
+                    children: [
+                      SizedBox(
+                        width: 34,
+                        child: Text('${i + 1}.', style: const TextStyle(color: kMuted)),
+                      ),
+                      for (final j in [i * 2, i * 2 + 1])
+                        Expanded(
+                          child: j < moves.length
+                              ? FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: _Move(moves[j], chess, j.isEven, latest: j == moves.length - 1),
+                                )
+                              : const SizedBox(),
+                        ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
-      ],
-    ),
   );
 }
 

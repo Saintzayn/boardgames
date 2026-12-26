@@ -5,14 +5,43 @@ import 'package:flutter/material.dart';
 import '../engine/catan.dart';
 import '../engine/checkers.dart';
 import '../engine/chess.dart';
+import '../engine/game.dart';
 import 'app_state.dart';
 import 'art.dart';
 import 'colony_view.dart';
 import 'duel_view.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// Short illustrated lessons; chess and checkers ones can be played with.
 void showLessons(BuildContext context, String game) => showPanel<void>(context, (_) => LessonPanel(game));
+
+/// Lets the player pick which game to read about.
+void showLessonMenu(BuildContext context) => showPanel<void>(
+  context,
+  (c) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 10,
+    children: [
+      Text(tx('Kuralları öğren', 'Learn the rules'), style: kDisplay.copyWith(fontSize: 27)),
+      for (final id in gameCatalog.keys)
+        OptionTile(
+          icon: gameIcon(id),
+          title: gameName(id),
+          subtitle: tx('${lessonCount(id)} kısa sayfa', '${lessonCount(id)} short pages'),
+          onTap: () => showLessons(c, id),
+        ),
+    ],
+  ),
+);
+
+int lessonCount(String id) => _lessonsFor(id).length;
+
+List<_Lesson> _lessonsFor(String id) => switch (id) {
+  'chess' => _chess(),
+  'checkers' => _checkers(),
+  _ => _colony(),
+};
 
 class _Lesson {
   const _Lesson(this.title, this.text, this.picture);
@@ -33,11 +62,7 @@ class _LessonPanelState extends State<LessonPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final lessons = switch (widget.game) {
-      'chess' => _chess(),
-      'checkers' => _checkers(),
-      _ => _colony(),
-    };
+    final lessons = _lessonsFor(widget.game);
     final l = lessons[_at];
     final last = _at == lessons.length - 1;
     return Column(

@@ -8,6 +8,7 @@ import 'app_state.dart';
 import 'art.dart';
 import 'match.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 String resourceName(int r) => switch (r) {
   0 => tx('odun', 'wood'),
@@ -79,7 +80,7 @@ class _ColonyViewState extends State<ColonyView> {
     'city' => g.citySpots(me),
     'road' => g.roadSpots(me),
     'robber' => [
-      for (var h = 0; h < 19; h++)
+      for (var h = 0; h < g.terrain.length; h++)
         if (h != g.robber) h,
     ],
     _ => const [],
@@ -139,9 +140,9 @@ class _ColonyViewState extends State<ColonyView> {
     final kind = _spotKind;
     if (kind.isEmpty) return;
     int? best;
-    var dist = ColonyPainter.scaleFor(size) * (kind == 'hex' ? .87 : .5);
+    var dist = ColonyPainter.scaleFor(size, g.island) * (kind == 'hex' ? .87 : .5);
     for (final i in _spots) {
-      final d = (ColonyPainter.spot(size, kind, i) - o).distance;
+      final d = (ColonyPainter.spot(size, g.island, kind, i) - o).distance;
       if (d < dist) {
         dist = d;
         best = i;
@@ -185,12 +186,7 @@ class _ColonyViewState extends State<ColonyView> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(0, 4, 12, 12),
                   children: [
-                    Row(
-                      spacing: 6,
-                      children: [
-                        for (var p = 0; p < g.playerCount; p++) Expanded(child: _player(p, small: true)),
-                      ],
-                    ),
+                    _strip(true),
                     const SizedBox(height: 8),
                     panel,
                     const SizedBox(height: 8),
@@ -240,13 +236,7 @@ class _ColonyViewState extends State<ColonyView> {
           padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
           child: Column(
             children: [
-              Row(
-                spacing: 6,
-                children: [
-                  for (var p = 0; p < g.playerCount; p++)
-                    Expanded(child: _player(p, small: g.playerCount > 2)),
-                ],
-              ),
+              _strip(g.playerCount > 2),
               Expanded(child: board),
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
@@ -298,6 +288,24 @@ class _ColonyViewState extends State<ColonyView> {
     },
   );
 
+  /// Everyone side by side, on two lines when there are many.
+  Widget _strip(bool small) {
+    final n = g.playerCount, perRow = n > 4 ? (n + 1) ~/ 2 : n;
+    return Column(
+      spacing: 6,
+      children: [
+        for (var from = 0; from < n; from += perRow)
+          Row(
+            spacing: 6,
+            children: [
+              for (var p = from; p < from + perRow; p++)
+                Expanded(child: p < n ? _player(p, small: small) : const SizedBox()),
+            ],
+          ),
+      ],
+    );
+  }
+
   Widget _player(int p, {bool small = false}) {
     final active = g.waitingFor.contains(p);
     final ink = active ? kInk : kPaper;
@@ -347,6 +355,7 @@ class _ColonyViewState extends State<ColonyView> {
                     style: TextStyle(fontWeight: FontWeight.w800, fontSize: small ? 13 : 15, color: ink),
                   ),
                 ),
+                if (s.isBot(p)) ...[Icon(Icons.smart_toy, size: 14, color: ink), const SizedBox(width: 3)],
                 if (!s.online(p)) Icon(Icons.wifi_off, size: 14, color: ink),
                 Text(
                   '$points',

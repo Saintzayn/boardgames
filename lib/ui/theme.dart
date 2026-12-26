@@ -7,10 +7,21 @@ const Color kLine = Color(0xFF3A6069);
 const Color kPaper = Color(0xFFF3F1E7);
 const Color kInk = Color(0xFF14272C);
 const Color kMuted = Color(0xFFA9C2C4);
+
+/// Menu tiles, and the softer text that is readable on them.
+const Color kTile = Color(0xFF2D5660);
+const Color kSoft = Color(0xFFBBD0D1);
 const Color kSun = Color(0xFFF6B93B);
 const Color kCoral = Color(0xFFE8604C);
 
-const List<Color> kSeatColors = [Color(0xFFD8433B), Color(0xFF2F74D0), Color(0xFFF7F4EA), Color(0xFF7A3FB0)];
+const List<Color> kSeatColors = [
+  Color(0xFFD8433B),
+  Color(0xFF2F74D0),
+  Color(0xFFF7F4EA),
+  Color(0xFF7A3FB0),
+  Color(0xFFF08A24),
+  Color(0xFFE667A8),
+];
 
 const TextStyle kDisplay = TextStyle(
   fontFamily: 'Bricolage',
@@ -98,16 +109,3 @@ void toast(BuildContext context, String text) {
   m.hideCurrentSnackBar();
   m.showSnackBar(SnackBar(content: Text(text), duration: const Duration(seconds: 3)));
 }
-
-/// A sheet that stays readable on phones and does not stretch on PCs.
-Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<T>(
-  context: context,
-  isScrollControlled: true,
-  constraints: const BoxConstraints(maxWidth: 520),
-  builder: (c) => SafeArea(
-    child: Padding(
-      padding: EdgeInsets.fromLTRB(20, 22, 20, 20 + MediaQuery.viewInsetsOf(c).bottom),
-      child: SingleChildScrollView(child: builder(c)),
-    ),
-  ),
-);

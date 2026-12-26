@@ -5,6 +5,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../engine/game.dart';
+import 'bots.dart';
 import 'lan_code.dart';
 import 'platform_io.dart' if (dart.library.js_interop) 'platform_web.dart' as platform;
 
@@ -22,6 +23,10 @@ abstract class GameSession extends ChangeNotifier {
   /// True when everyone plays on this device.
   bool get shared;
   bool online(int seat) => true;
+  bool isBot(int seat) => false;
+
+  /// Whether there is a room to go back to after the match.
+  bool get hasRoom => false;
   bool get isHost;
 
   void send(Json move, {int? as});
@@ -32,8 +37,9 @@ abstract class GameSession extends ChangeNotifier {
   void Function(GameError)? onError;
 }
 
+/// Everyone on this device, or one person against bots.
 class LocalSession extends GameSession {
-  LocalSession(this.gameId, this.names) {
+  LocalSession(this.gameId, this.names, {this.levels = const {}}) {
     _start();
   }
 
@@ -41,12 +47,18 @@ class LocalSession extends GameSession {
   final String gameId;
   @override
   List<String> names;
+
+  /// Bot seats and their difficulty.
+  Map<int, int> levels;
   late Game _game;
   late Json _view;
+  late BotDriver _bots;
 
   void _start() {
     _game = gameCatalog[gameId]!.create(names.length);
+    _bots = BotDriver(gameId, _game, levels, _changed);
     _refresh();
+    _bots.poke();
   }
 
   void _refresh() {
@@ -54,12 +66,21 @@ class LocalSession extends GameSession {
     _view = jsonDecode(jsonEncode(_game.view(seat))) as Json;
   }
 
+  void _changed() {
+    _refresh();
+    notifyListeners();
+  }
+
   @override
-  int get seat => _game.waitingFor.firstOrNull ?? 0;
+  int get seat => shared
+      ? _game.waitingFor.firstOrNull ?? 0
+      : [for (var i = 0; i < names.length; i++) i].firstWhere((i) => !levels.containsKey(i));
   @override
   Json get view => _view;
   @override
-  bool get shared => true;
+  bool get shared => levels.isEmpty;
+  @override
+  bool isBot(int seat) => levels.containsKey(seat);
   @override
   bool get isHost => true;
 
@@ -70,19 +91,24 @@ class LocalSession extends GameSession {
     } on GameError catch (e) {
       onError?.call(e);
     }
-    _refresh();
-    notifyListeners();
+    _changed();
+    _bots.poke();
   }
 
   @override
   void rematch() {
+    _bots.stop();
+    // Whoever went first goes last next time.
     names = [...names.skip(1), names.first];
+    levels = levels.map((s, l) => MapEntry((s - 1 + names.length) % names.length, l));
     _start();
     notifyListeners();
   }
 
   @override
   void backToLobby() {}
+
+  void close() => _bots.stop();
 }
 
 enum LinkState { connecting, open, lost, gone, closed }
@@ -264,6 +290,10 @@ class OnlineSession extends GameSession {
   @override
   List<String> get names => [for (final s in room!['seats'] as List) (s as Json)['name'] as String];
   @override
+  bool isBot(int seat) => ((room!['seats'] as List)[seat] as Json)['bot'] != null;
+  @override
+  bool get hasRoom => true;
+  @override
   bool online(int seat) => ((room!['seats'] as List)[seat] as Json)['on'] as bool;
   @override
   bool get shared => false;
@@ -281,6 +311,9 @@ class OnlineSession extends GameSession {
   void backToLobby() => _raw({'t': 'lobby'});
   void start() => _raw({'t': 'start'});
   void chooseGame(String id) => _raw({'t': 'game', 'id': id});
+  void addBot(int level) => _raw({'t': 'bot', 'level': level});
+  void setLevel(int member, int level) => _raw({'t': 'level', 'i': member, 'level': level});
+  void removeBot(int member) => _raw({'t': 'kick', 'i': member});
   void moveUp(int member) => _raw({'t': 'up', 'i': member});
 
   void close() {

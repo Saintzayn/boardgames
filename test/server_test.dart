@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:boardgames/engine/catan.dart';
 import 'package:boardgames/engine/game.dart';
 import 'package:boardgames/net/lan_code.dart';
 import 'package:boardgames/net/server.dart';
@@ -19,8 +20,8 @@ class Client {
   void send(Json m) => ws.add(jsonEncode(m));
 
   /// Waits for the next message matching [test] and drops everything before it.
-  Future<Json> next(bool Function(Json) test) async {
-    for (var i = 0; i < 300; i++) {
+  Future<Json> next(bool Function(Json) test, {int patience = 300}) async {
+    for (var i = 0; i < patience; i++) {
       final at = inbox.indexWhere(test);
       if (at >= 0) {
         final m = inbox[at];
@@ -122,6 +123,46 @@ void main() {
     final c = await Client.open(server.port);
     c.send(hello('join', 'Mert', code: 'ABCD'));
     expect((await c.type('error'))['gone'], true);
+    await server.stop();
+  });
+
+  test('bots fill a room and play their turns', () async {
+    final server = await GameServer.start(port: 0);
+    final c = await Client.open(server.port);
+    c.send(hello('create', 'Ayse', game: 'colony'));
+    await c.type('room');
+    c.send({'t': 'bot', 'level': 2});
+    c.send({'t': 'bot', 'level': 0});
+    c.send({'t': 'level', 'i': 2, 'level': 1});
+    c.send({'t': 'bot', 'level': 1});
+    c.send({'t': 'kick', 'i': 3});
+    final room = await c.next(
+      (m) =>
+          m['t'] == 'room' &&
+          (m['members'] as List).length == 3 &&
+          ((m['members'] as List)[2] as Json)['bot'] == 1,
+    );
+    expect(((room['members'] as List)[1] as Json)['bot'], 2);
+    c.send({'t': 'start'});
+    await c.type('state');
+    c.send({
+      't': 'move',
+      'm': {'a': 'settle', 'v': 20},
+    });
+    final edge = Topology.small.cornerEdges[20].first;
+    c.send({
+      't': 'move',
+      'm': {'a': 'road', 'e': edge},
+    });
+    // Two bots place two settlements and two roads each, then it is Ayse's turn.
+    final v = await c.next(
+      (m) =>
+          m['t'] == 'state' &&
+          ((m['view'] as Json)['settlements'] as Map).length == 5 &&
+          (m['view'] as Json)['turn'] == 0,
+      patience: 1500,
+    );
+    expect(((v['view'] as Json)['hands'] as List)[1], null);
     await server.stop();
   });
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 import '../net/platform_io.dart' if (dart.library.js_interop) '../net/platform_web.dart' as platform;
 import '../net/session.dart';
@@ -54,4 +55,10 @@ String gameName(String id) => switch (id) {
   'chess' => tx('Satranç', 'Chess'),
   'checkers' => tx('Dama', 'Checkers'),
   _ => tx('Koloni', 'Colony'),
+};
+
+IconData gameIcon(String id) => switch (id) {
+  'chess' => Icons.castle,
+  'checkers' => Icons.album,
+  _ => Icons.hexagon,
 };

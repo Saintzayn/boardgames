@@ -46,7 +46,7 @@ class GameInfo {
 final Map<String, GameInfo> gameCatalog = {
   'chess': GameInfo('chess', 2, 2, (_) => ChessGame()),
   'checkers': GameInfo('checkers', 2, 2, (_) => CheckersGame()),
-  'colony': GameInfo('colony', 2, 4, (n) => CatanGame(n)),
+  'colony': GameInfo('colony', 2, 6, (n) => CatanGame(n)),
 };
 
 /// Shared by the two-player abstract games: resigning, draw offers, results.

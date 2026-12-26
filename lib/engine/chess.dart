@@ -54,10 +54,10 @@ class ChessGame extends Game with DuelRules {
     castling = p[2] == '-' ? '' : p[2];
     ep = p[3] == '-' ? -1 : (8 - int.parse(p[3][1])) * 8 + 'abcdefgh'.indexOf(p[3][0]);
     halfmoves = int.parse(p[4]);
-    countPosition(_key());
+    countPosition(positionKey());
   }
 
-  String _key() {
+  String positionKey() {
     // The en passant square only matters when a pawn can really use it.
     final usable = ep >= 0 && legalMoves().any((m) => m.to == ep && board[m.from].abs() == 1);
     return '${board.join(',')}|$turn|$castling|${usable ? ep : -1}';
@@ -93,7 +93,8 @@ class ChessGame extends Game with DuelRules {
 
   bool inCheck(int seat) => attacked(board.indexOf(seat == 0 ? 6 : -6), 1 - seat);
 
-  List<ChessMove> _pseudo() {
+  /// Moves that may still leave the own king in check.
+  List<ChessMove> pseudoMoves() {
     final s = turn == 0 ? 1 : -1;
     final out = <ChessMove>[];
     for (var f = 0; f < 64; f++) {
@@ -177,7 +178,7 @@ class ChessGame extends Game with DuelRules {
   List<ChessMove> legalMoves() {
     final out = <ChessMove>[];
     final saved = board;
-    for (final m in _pseudo()) {
+    for (final m in pseudoMoves()) {
       board = List.of(saved);
       _movePieces(m);
       if (!inCheck(turn)) out.add(m);
@@ -267,7 +268,7 @@ class ChessGame extends Game with DuelRules {
     if (drawOfferBy == 1 - player) drawOfferBy = null;
     final check = inCheck(turn);
     final stuck = legalMoves().isEmpty;
-    final repeated = countPosition(_key());
+    final repeated = countPosition(positionKey());
     if (stuck) {
       finish(check ? player : null, check ? 'mate' : 'stalemate');
     } else if (_deadPosition) {

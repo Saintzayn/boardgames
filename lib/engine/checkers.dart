@@ -12,17 +12,18 @@ class CheckersGame extends Game with DuelRules {
       if ((r + i % 8).isEven) return 0;
       return r < 3 ? -1 : (r > 4 ? 1 : 0);
     });
-    countPosition(_key());
+    countPosition(positionKey());
   }
 
   CheckersGame.position(this.board, int seat) {
     turn = seat;
-    countPosition(_key());
+    countPosition(positionKey());
   }
 
   CheckersGame.fromJson(Json j) {
     board = List<int>.from(j['board'] as List);
     quiet = j['quiet'] as int;
+    history = List<String>.from(j['hist'] as List);
     last = j['last'] == null ? null : List<int>.from(j['last'] as List);
     readDuel(j);
   }
@@ -33,10 +34,13 @@ class CheckersGame extends Game with DuelRules {
   int quiet = 0;
   List<int>? last;
 
+  /// Moves in words, such as c3-d4 or Kc3xe5.
+  List<String> history = [];
+
   static const _dirs = [(-1, -1), (-1, 1), (1, -1), (1, 1)];
   static bool _in(int r, int c) => r >= 0 && r < 8 && c >= 0 && c < 8;
 
-  String _key() => '${board.join(',')}|$turn';
+  String positionKey() => '${board.join(',')}|$turn';
 
   int count(int seat) => board.where((p) => seat == 0 ? p > 0 : p < 0).length;
 
@@ -84,6 +88,22 @@ class CheckersGame extends Game with DuelRules {
   /// The square jumped over between two stops, or null for a plain step.
   static int? victimBetween(int a, int b) => (a ~/ 8 - b ~/ 8).abs() == 2 ? (a + b) ~/ 2 : null;
 
+  /// The board after playing the legal move [path].
+  static List<int> after(List<int> board, List<int> path) {
+    final b = List.of(board);
+    final piece = b[path.first];
+    b[path.first] = 0;
+    for (var i = 1; i < path.length; i++) {
+      final v = victimBetween(path[i - 1], path[i]);
+      if (v != null) b[v] = 0;
+    }
+    final crowned = piece.abs() == 1 && path.last ~/ 8 == (piece > 0 ? 0 : 7);
+    b[path.last] = crowned ? piece * 2 : piece;
+    return b;
+  }
+
+  static String squareName(int s) => '${'abcdefgh'[s % 8]}${8 - s ~/ 8}';
+
   @override
   void apply(int player, Json move) {
     if (applyDuelAction(player, move)) return;
@@ -96,22 +116,14 @@ class CheckersGame extends Game with DuelRules {
           : const GameError('Bu hamle geçerli değil.', 'That move is not legal.');
     }
     final piece = board[m.first];
-    var took = false;
-    for (var i = 1; i < m.length; i++) {
-      final v = victimBetween(m[i - 1], m[i]);
-      if (v != null) {
-        board[v] = 0;
-        took = true;
-      }
-    }
-    board[m.first] = 0;
-    final crowned = piece.abs() == 1 && m.last ~/ 8 == (piece > 0 ? 0 : 7);
-    board[m.last] = crowned ? piece * 2 : piece;
+    final took = victimBetween(m[0], m[1]) != null;
+    board = after(board, m);
+    history.add('${piece.abs() == 2 ? 'K' : ''}${m.map(squareName).join(took ? 'x' : '-')}');
     quiet = took || piece.abs() == 1 ? 0 : quiet + 1;
     last = m;
     if (drawOfferBy == 1 - player) drawOfferBy = null;
     turn = 1 - turn;
-    final repeated = countPosition(_key());
+    final repeated = countPosition(positionKey());
     final next = legalMoves();
     if (count(turn) == 0) {
       finish(player, 'captured');
@@ -127,5 +139,5 @@ class CheckersGame extends Game with DuelRules {
   }
 
   @override
-  Json view(int viewer) => {'board': board, 'quiet': quiet, 'last': last, ...duelJson()};
+  Json view(int viewer) => {'board': board, 'quiet': quiet, 'last': last, 'hist': history, ...duelJson()};
 }

@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import '../engine/bot.dart';
 import '../engine/game.dart';
+import 'bots.dart';
 
 /// One connected device, whatever the transport is.
 abstract class Peer {
@@ -8,12 +10,17 @@ abstract class Peer {
 }
 
 class Member {
-  Member(this.name, this.token, this.peer);
+  Member(this.name, this.token, this.peer, {this.bot});
   final String name;
 
   /// Secret kept by the device so it can take its seat back after a drop.
   final String token;
   Peer? peer;
+
+  /// Difficulty when this member is a bot.
+  int? bot;
+
+  bool get present => peer != null || bot != null;
 }
 
 class Room {
@@ -22,6 +29,7 @@ class Room {
   final List<Member> members = [];
   String game = 'chess';
   Game? match;
+  BotDriver? bots;
 
   /// Members seated in the running match, by seat number.
   List<Member> seats = [];
@@ -37,11 +45,11 @@ class Room {
     'playing': match != null,
     'me': members.indexOf(m),
     'members': [
-      for (final x in members) {'name': x.name, 'on': x.peer != null, 'host': x == host},
+      for (final x in members) {'name': x.name, 'on': x.present, 'host': x == host, 'bot': x.bot},
     ],
     'seat': seats.indexOf(m),
     'seats': [
-      for (final x in seats) {'name': x.name, 'on': x.peer != null},
+      for (final x in seats) {'name': x.name, 'on': x.present, 'bot': x.bot},
     ],
   };
 
@@ -56,7 +64,22 @@ class Room {
     if (g != null) m.peer?.send({'t': 'state', 'game': game, 'view': g.view(seats.indexOf(m))});
   }
 
-  void broadcastState() => members.forEach(sendState);
+  void broadcastState() {
+    members.forEach(sendState);
+    pokeBots();
+  }
+
+  /// Bots only play while somebody is there to watch.
+  void pokeBots() {
+    if (members.any((m) => m.peer != null)) bots?.poke();
+  }
+
+  void endMatch() {
+    bots?.stop();
+    bots = null;
+    match = null;
+    seats = [];
+  }
 
   /// The host keeps the role while connected; otherwise the next in line gets it.
   void fixHost() {
@@ -78,6 +101,21 @@ class Hub {
   final Random _rng = Random.secure();
 
   static const _noRoom = GameError('Böyle bir oda yok.', 'There is no such room.');
+  static const _botNames = [
+    'Pixel',
+    'Robo',
+    'Turbo',
+    'Nano',
+    'Mega',
+    'Gizmo',
+    'Dino',
+    'Kiwi',
+    'Zigzag',
+    'Mango',
+  ];
+
+  static int _level(Object? raw) => raw is int && raw >= 0 && raw < kBotLevels ? raw : 1;
+
   static const maxRooms = 500;
   static const maxMembers = 10;
 
@@ -103,9 +141,11 @@ class Hub {
   /// Drops rooms nobody has been in for a while.
   void sweep([Duration idle = const Duration(minutes: 30)]) {
     final now = DateTime.now();
-    rooms.removeWhere(
-      (_, r) => r.members.every((m) => m.peer == null) && now.difference(r.emptySince) > idle,
-    );
+    rooms.removeWhere((_, r) {
+      final dead = r.members.every((m) => m.peer == null) && now.difference(r.emptySince) > idle;
+      if (dead) r.endMatch();
+      return dead;
+    });
   }
 
   void _after(Room room) {
@@ -147,6 +187,25 @@ class Hub {
         } finally {
           room.broadcastState();
         }
+      case 'bot':
+        hostOnly();
+        if (room.match != null) return;
+        if (room.members.length >= maxMembers) throw const GameError('Oda dolu.', 'The room is full.');
+        final name = _botNames.firstWhere((n) => room.members.every((m) => m.name != n), orElse: () => 'Bot');
+        room.members.add(Member(name, '', null, bot: _level(msg['level'])));
+        room.broadcastRoom();
+      case 'level':
+        hostOnly();
+        final b = room.members[msg['i'] as int];
+        if (room.match != null || b.bot == null) return;
+        b.bot = _level(msg['level']);
+        room.broadcastRoom();
+      case 'kick':
+        hostOnly();
+        final i = msg['i'] as int;
+        if (room.match != null || room.members[i].bot == null) return;
+        room.members.removeAt(i);
+        room.broadcastRoom();
       case 'game':
         hostOnly();
         if (room.match != null || !gameCatalog.containsKey(msg['id'])) return;
@@ -162,7 +221,7 @@ class Hub {
       case 'start':
         hostOnly();
         if (room.match != null) return;
-        final ready = room.members.where((m) => m.peer != null).toList();
+        final ready = room.members.where((m) => m.present).toList();
         if (ready.length < room.info.minPlayers) {
           throw GameError(
             'En az ${room.info.minPlayers} oyuncu gerekli.',
@@ -179,9 +238,8 @@ class Hub {
         _begin(room);
       case 'lobby':
         hostOnly();
-        room.match = null;
-        room.seats = [];
-        room.members.removeWhere((m) => m.peer == null);
+        room.endMatch();
+        room.members.removeWhere((m) => !m.present);
         room.broadcastRoom();
       case 'leave':
         _where.remove(peer);
@@ -193,7 +251,12 @@ class Hub {
   }
 
   void _begin(Room room) {
-    room.match = room.info.create(room.seats.length);
+    room.bots?.stop();
+    final match = room.match = room.info.create(room.seats.length);
+    room.bots = BotDriver(room.game, match, {
+      for (final (i, m) in room.seats.indexed)
+        if (m.bot != null) i: m.bot!,
+    }, room.broadcastState);
     room.broadcastRoom();
     room.broadcastState();
   }
@@ -244,5 +307,6 @@ class Hub {
     }
     _after(room);
     room.sendState(member);
+    room.pokeBots();
   }
 }

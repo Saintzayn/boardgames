@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../engine/game.dart';
@@ -5,9 +7,10 @@ import '../net/lan_code.dart';
 import '../net/session.dart';
 import 'app_state.dart';
 import 'art.dart';
-import 'rules.dart';
 import 'match.dart';
+import 'rules.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -17,67 +20,91 @@ class HomeScreen extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: app,
     builder: (context, _) => Scaffold(
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) {
-            final wide = box.maxWidth >= 820;
-            final lids = [for (final id in gameCatalog.keys) _Lid(id, tall: wide)];
-            return Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1180),
-                child: ListView(
-                  padding: EdgeInsets.fromLTRB(wide ? 40 : 18, wide ? 36 : 14, wide ? 40 : 18, 24),
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text('Boardgames', style: kDisplay.copyWith(fontSize: wide ? 56 : 38)),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: () => app.update(turkish: !app.turkish),
-                          child: Text(app.turkish ? 'EN' : 'TR'),
-                        ),
-                        IconButton(
-                          tooltip: tx('Ayarlar', 'Settings'),
-                          onPressed: () => showPanel<void>(context, (_) => const _Settings()),
-                          icon: const Icon(Icons.settings),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: wide ? 28 : 12),
-                    if (wide)
-                      SizedBox(
-                        height: (box.maxHeight - 260).clamp(300.0, 560.0),
-                        child: Row(spacing: 18, children: [for (final l in lids) Expanded(child: l)]),
-                      )
-                    else
-                      ...lids.expand((l) => [SizedBox(height: 148, child: l), const SizedBox(height: 12)]),
-                    SizedBox(height: wide ? 28 : 6),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: SizedBox(
-                        width: wide ? 300 : double.infinity,
-                        child: FilledButton.icon(
-                          onPressed: () => showPanel<void>(context, (_) => const _JoinPanel()),
-                          icon: const Icon(Icons.login),
-                          label: Text(tx('Odaya katıl', 'Join a room')),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          const Drawing('backdrop', drawBackdrop),
+          SafeArea(child: LayoutBuilder(builder: _content)),
+        ],
       ),
     ),
   );
+
+  Widget _content(BuildContext context, BoxConstraints box) {
+    final wide = box.maxWidth >= 820;
+    final gap = wide ? 18.0 : 12.0;
+    final lids = [for (final id in gameCatalog.keys) _Lid(id, tall: wide)];
+    final tiles = [
+      OptionTile(
+        icon: Icons.login,
+        title: tx('Odaya katıl', 'Join a room'),
+        subtitle: tx('Arkadaşının verdiği kodu gir.', 'Enter the code a friend gave you.'),
+        onTap: () => showPanel<void>(context, (_) => const _JoinPanel()),
+      ),
+      OptionTile(
+        icon: Icons.school,
+        title: tx('Kuralları öğren', 'Learn the rules'),
+        subtitle: tx('Resimli, kısa dersler.', 'Short lessons with pictures.'),
+        onTap: () => showLessonMenu(context),
+      ),
+    ];
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1180),
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(wide ? 40 : 18, wide ? 30 : 12, wide ? 40 : 18, 24),
+          children: [
+            Row(
+              children: [
+                Drawing('logo', drawLogo, width: wide ? 76 : 50),
+                SizedBox(width: wide ? 14 : 8),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text('Boardgames', style: kDisplay.copyWith(fontSize: wide ? 52 : 34)),
+                  ),
+                ),
+                TextButton(
+                  onPressed: () => app.update(turkish: !app.turkish),
+                  child: Text(app.turkish ? 'EN' : 'TR'),
+                ),
+                IconButton(
+                  tooltip: tx('Ayarlar', 'Settings'),
+                  onPressed: () => showPanel<void>(context, (_) => const _Settings()),
+                  icon: const Icon(Icons.settings),
+                ),
+              ],
+            ),
+            SizedBox(height: wide ? 24 : 12),
+            if (wide)
+              SizedBox(
+                height: (box.maxHeight - 262).clamp(300.0, 540.0),
+                child: Row(
+                  spacing: gap,
+                  children: [for (final l in lids) Expanded(child: l)],
+                ),
+              )
+            else
+              for (final l in lids) ...[SizedBox(height: 140, child: l), SizedBox(height: gap)],
+            if (wide) SizedBox(height: gap),
+            if (wide)
+              Row(
+                spacing: gap,
+                children: [for (final t in tiles) Expanded(child: t)],
+              )
+            else
+              Column(spacing: gap, children: tiles),
+          ],
+        ),
+      ),
+    );
+  }
 }
+
+String _playersText(GameInfo info) => info.minPlayers == info.maxPlayers
+    ? tx('${info.minPlayers} kişi', '${info.minPlayers} players')
+    : tx('${info.minPlayers}-${info.maxPlayers} kişi', '${info.minPlayers}-${info.maxPlayers} players');
 
 class _Lid extends StatelessWidget {
   const _Lid(this.id, {required this.tall});
@@ -86,54 +113,42 @@ class _Lid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final info = gameCatalog[id]!;
-    final players = info.minPlayers == info.maxPlayers
-        ? tx('${info.minPlayers} kişi', '${info.minPlayers} players')
-        : tx('${info.minPlayers}-${info.maxPlayers} kişi', '${info.minPlayers}-${info.maxPlayers} players');
+    final label = Container(
+      width: tall ? null : 150,
+      color: kPaper,
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            gameName(id),
+            style: kDisplay.copyWith(color: kInk, fontSize: tall ? 30 : 25),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            _playersText(gameCatalog[id]!),
+            style: const TextStyle(color: Color(0xFF4A6166), fontWeight: FontWeight.w600, fontSize: 15),
+          ),
+        ],
+      ),
+    );
+    final art = Expanded(child: Drawing((id, tall), (c, s) => drawLid(c, s, id)));
     return Material(
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(18),
       clipBehavior: Clip.antiAlias,
       elevation: 6,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Drawing((id, tall), (c, s) => drawLid(c, s, id)),
-          Positioned(
-            left: 0,
-            bottom: tall ? 0 : null,
-            top: tall ? null : 0,
-            right: tall ? 0 : null,
-            height: tall ? null : 148,
-            child: Container(
-              width: tall ? null : 158,
-              color: kPaper,
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    gameName(id),
-                    style: kDisplay.copyWith(color: kInk, fontSize: tall ? 30 : 25),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    players,
-                    style: const TextStyle(
-                      color: Color(0xFF4A6166),
-                      fontWeight: FontWeight.w600,
-                      fontSize: 15,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+          tall
+              ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [art, label])
+              : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [label, art]),
           Material(
             type: MaterialType.transparency,
             child: InkWell(
               key: ValueKey('lid-$id'),
-              onTap: () => showPanel<void>(context, (_) => _PlayPanel(id)),
+              onTap: () => showPanel<void>(context, (_) => _PlayPanel(id), art: id),
             ),
           ),
         ],
@@ -142,7 +157,6 @@ class _Lid extends StatelessWidget {
   }
 }
 
-/// Asks for a name when it is missing; used by both online panels.
 class _NameField extends StatelessWidget {
   const _NameField(this.controller);
   final TextEditingController controller;
@@ -162,6 +176,8 @@ Future<void> _open(BuildContext context, Future<OnlineSession> Function() connec
   await nav.push(MaterialPageRoute<void>(builder: (_) => MatchScreen(session)));
 }
 
+enum _Page { menu, bots, here }
+
 class _PlayPanel extends StatefulWidget {
   const _PlayPanel(this.id);
   final String id;
@@ -170,15 +186,23 @@ class _PlayPanel extends StatefulWidget {
 }
 
 class _PlayPanelState extends State<_PlayPanel> {
+  late final GameInfo info = gameCatalog[widget.id]!;
+  late final bool many = info.minPlayers != info.maxPlayers;
   final _name = TextEditingController(text: app.name);
-  late int _count = gameCatalog[widget.id]!.maxPlayers;
   late final List<TextEditingController> _names = [
-    for (var i = 0; i < 4; i++)
+    for (var i = 0; i < info.maxPlayers; i++)
       TextEditingController(
         text: i == 0 && app.name.isNotEmpty ? app.name : tx('Oyuncu ${i + 1}', 'Player ${i + 1}'),
       ),
   ];
-  bool _local = false;
+  _Page _page = _Page.menu;
+
+  /// People on this device, bots included.
+  late int _count = min(4, info.maxPlayers);
+  int _level = 1;
+
+  /// Colour against a bot: 0 white, 1 black, 2 random.
+  int _side = 0;
   bool _busy = false;
   bool _waking = false;
   String? _error;
@@ -192,13 +216,20 @@ class _PlayPanelState extends State<_PlayPanel> {
     super.dispose();
   }
 
-  Future<void> _host({required bool internet}) async {
+  /// The entered name, or null after asking for one.
+  String? _needName() {
     final name = _name.text.trim();
     if (name.isEmpty) {
       setState(() => _error = tx('Önce adını yaz.', 'Enter your name first.'));
-      return;
+      return null;
     }
     app.update(name: name);
+    return name;
+  }
+
+  Future<void> _host({required bool internet}) async {
+    final name = _needName();
+    if (name == null) return;
     setState(() {
       _busy = true;
       _waking = internet;
@@ -219,99 +250,167 @@ class _PlayPanelState extends State<_PlayPanel> {
     if (mounted) setState(() => _busy = _waking = false);
   }
 
-  void _playHere() {
-    final names = [
-      for (var i = 0; i < _count; i++)
-        _names[i].text.trim().isEmpty ? tx('Oyuncu ${i + 1}', 'Player ${i + 1}') : _names[i].text.trim(),
-    ];
+  void _start(LocalSession session) {
     final nav = Navigator.of(context)..pop();
-    nav.push(MaterialPageRoute<void>(builder: (_) => MatchScreen(LocalSession(widget.id, names))));
+    nav.push(MaterialPageRoute<void>(builder: (_) => MatchScreen(session)));
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final info = gameCatalog[widget.id]!;
-    final title = Text(gameName(widget.id), style: kDisplay.copyWith(fontSize: 28));
-    if (_local) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          title,
-          const SizedBox(height: 14),
-          if (info.minPlayers != info.maxPlayers) ...[
-            Row(
-              spacing: 8,
-              children: [
-                for (var n = info.minPlayers; n <= info.maxPlayers; n++)
-                  Expanded(
-                    child: n == _count
-                        ? FilledButton(onPressed: () {}, child: Text(tx('$n kişi', '$n players')))
-                        : OutlinedButton(
-                            style: OutlinedButton.styleFrom(padding: EdgeInsets.zero),
-                            onPressed: () => setState(() => _count = n),
-                            child: Text(tx('$n kişi', '$n players')),
-                          ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-          ],
-          for (var i = 0; i < _count; i++) ...[
-            TextField(
-              controller: _names[i],
-              maxLength: 16,
-              decoration: InputDecoration(
-                labelText: tx('${i + 1}. oyuncu', 'Player ${i + 1}'),
-                counterText: '',
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-          const SizedBox(height: 6),
-          FilledButton(onPressed: _playHere, child: Text(tx('Başla', 'Start'))),
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        title,
-        const SizedBox(height: 16),
-        if (OnlineSession.canHost || app.serverUrl.isNotEmpty) ...[
-          _NameField(_name),
-          const SizedBox(height: 12),
-        ],
-        if (_waking) ...[const _WakingText(), const SizedBox(height: 12)],
-        if (_error != null) ...[_ErrorText(_error!), const SizedBox(height: 12)],
-        if (OnlineSession.canHost)
-          FilledButton.icon(
-            onPressed: _busy ? null : () => _host(internet: false),
-            icon: const Icon(Icons.wifi),
-            label: Text(tx('Oda kur (aynı Wi-Fi)', 'Open a room (same Wi-Fi)')),
-          ),
-        if (app.serverUrl.isNotEmpty) ...[
-          const SizedBox(height: 10),
-          FilledButton.icon(
-            onPressed: _busy ? null : () => _host(internet: true),
-            icon: const Icon(Icons.public),
-            label: Text(tx('Oda kur (internet)', 'Open a room (internet)')),
-          ),
-        ],
-        const SizedBox(height: 10),
-        OutlinedButton.icon(
-          onPressed: _busy ? null : () => setState(() => _local = true),
-          icon: const Icon(Icons.people),
-          label: Text(tx('Bu cihazda birlikte oyna', 'Play together on this device')),
-        ),
-        const SizedBox(height: 6),
-        TextButton.icon(
-          onPressed: () => showLessons(context, widget.id),
-          icon: const Icon(Icons.school),
-          label: Text(tx('Nasıl oynanır?', 'How to play')),
-        ),
-      ],
+  void _startBots() {
+    final typed = _name.text.trim();
+    if (typed.isNotEmpty) app.update(name: typed);
+    final me = typed.isEmpty ? tx('Sen', 'You') : typed;
+    final seat = many ? Random().nextInt(_count) : (_side == 2 ? Random().nextInt(2) : _side);
+    const bots = ['Pixel', 'Robo', 'Turbo', 'Nano', 'Mega'];
+    final names = bots.take(_count - 1).toList()..insert(seat, me);
+    _start(
+      LocalSession(
+        widget.id,
+        names,
+        levels: {
+          for (var i = 0; i < _count; i++)
+            if (i != seat) i: _level,
+        },
+      ),
     );
   }
+
+  void _startHere() => _start(
+    LocalSession(widget.id, [
+      for (var i = 0; i < _count; i++)
+        _names[i].text.trim().isEmpty ? tx('Oyuncu ${i + 1}', 'Player ${i + 1}') : _names[i].text.trim(),
+    ]),
+  );
+
+  Widget _title(String text) => Row(
+    children: [
+      if (_page != _Page.menu)
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: IconButton(
+            tooltip: tx('Geri', 'Back'),
+            onPressed: () => setState(() => _page = _Page.menu),
+            icon: const Icon(Icons.arrow_back),
+          ),
+        ),
+      Expanded(child: Text(text, style: kDisplay.copyWith(fontSize: 27))),
+    ],
+  );
+
+  Widget _startButton(VoidCallback go) => Padding(
+    padding: const EdgeInsets.only(top: 18),
+    child: FilledButton(
+      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+      onPressed: go,
+      child: Text(tx('Başla', 'Start')),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: switch (_page) {
+      _Page.menu => _menu(),
+      _Page.bots => [
+        _title(tx('Botlara karşı', 'Against bots')),
+        const SizedBox(height: 14),
+        _NameField(_name),
+        const SizedBox(height: 12),
+        FieldLabel(tx('Zorluk', 'Difficulty')),
+        ChoiceBar<int>(options: levelOptions, value: _level, onChanged: (v) => setState(() => _level = v)),
+        const SizedBox(height: 12),
+        if (many) ...[
+          FieldLabel(tx('Bot sayısı', 'Number of bots')),
+          ChoiceBar<int>(
+            options: {for (var n = info.minPlayers; n <= info.maxPlayers; n++) n: '${n - 1}'},
+            value: _count,
+            onChanged: (v) => setState(() => _count = v),
+          ),
+        ] else ...[
+          FieldLabel(tx('Rengin', 'Your colour')),
+          ChoiceBar<int>(
+            options: {0: tx('Beyaz', 'White'), 1: tx('Siyah', 'Black'), 2: tx('Rastgele', 'Random')},
+            value: _side,
+            onChanged: (v) => setState(() => _side = v),
+          ),
+        ],
+        _startButton(_startBots),
+      ],
+      _Page.here => [
+        _title(tx('Bu cihazda', 'On this device')),
+        const SizedBox(height: 14),
+        if (many) ...[
+          FieldLabel(tx('Kaç kişi?', 'How many players?')),
+          ChoiceBar<int>(
+            options: {for (var n = info.minPlayers; n <= info.maxPlayers; n++) n: '$n'},
+            value: _count,
+            onChanged: (v) => setState(() => _count = v),
+          ),
+          const SizedBox(height: 14),
+        ],
+        for (var i = 0; i < _count; i++) ...[
+          TextField(
+            controller: _names[i],
+            maxLength: 16,
+            decoration: InputDecoration(
+              labelText: tx('${i + 1}. oyuncu', 'Player ${i + 1}'),
+              counterText: '',
+            ),
+          ),
+          if (i < _count - 1) const SizedBox(height: 10),
+        ],
+        _startButton(_startHere),
+      ],
+    },
+  );
+
+  List<Widget> _menu() => [
+    _title(gameName(widget.id)),
+    const SizedBox(height: 14),
+    _NameField(_name),
+    const SizedBox(height: 14),
+    if (_waking) ...[const _WakingText(), const SizedBox(height: 12)],
+    if (_error != null) ...[_ErrorText(_error!), const SizedBox(height: 12)],
+    Column(
+      spacing: 10,
+      children: [
+        OptionTile(
+          icon: Icons.smart_toy,
+          title: tx('Botlara karşı', 'Against bots'),
+          subtitle: tx('Tek başına oyna, zorluğu seç.', 'Play alone and pick the difficulty.'),
+          onTap: _busy ? null : () => setState(() => _page = _Page.bots),
+        ),
+        if (app.serverUrl.isNotEmpty)
+          OptionTile(
+            icon: Icons.public,
+            title: tx('İnternetten oyna', 'Play online'),
+            subtitle: tx('Oda kur, kodu arkadaşlarına gönder.', 'Open a room and send friends the code.'),
+            onTap: _busy ? null : () => _host(internet: true),
+          ),
+        if (OnlineSession.canHost)
+          OptionTile(
+            icon: Icons.wifi,
+            title: tx('Aynı Wi-Fi’da oyna', 'Play on the same Wi-Fi'),
+            subtitle: tx(
+              'Yan yanaysanız, internet gerekmez.',
+              'For when you are together; no internet needed.',
+            ),
+            onTap: _busy ? null : () => _host(internet: false),
+          ),
+        OptionTile(
+          icon: Icons.people,
+          title: tx('Bu cihazda oyna', 'Play on this device'),
+          subtitle: tx('Cihaz elden ele geçer.', 'Pass the device around.'),
+          onTap: _busy ? null : () => setState(() => _page = _Page.here),
+        ),
+        OptionTile(
+          icon: Icons.school,
+          title: tx('Nasıl oynanır?', 'How to play'),
+          subtitle: tx('Resimli, kısa dersler.', 'Short lessons with pictures.'),
+          onTap: () => showLessons(context, widget.id),
+        ),
+      ],
+    ),
+  ];
 }
 
 class _WakingText extends StatelessWidget {

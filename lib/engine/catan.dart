@@ -2,15 +2,14 @@ import 'dart:math';
 
 import 'game.dart';
 
-/// The fixed shape of the island: 19 hexes, 54 corners and 72 edges.
-/// Coordinates use a hex side length of 1.
+/// The fixed shape of an island. Coordinates use a hex side length of 1.
 class Topology {
-  Topology._() {
+  Topology._(List<int> rows) {
     final ids = <String, int>{};
     final edgeIds = <String, int>{};
-    for (var r = -2; r <= 2; r++) {
-      for (var q = max(-2, -r - 2); q <= min(2, -r + 2); q++) {
-        final cx = sqrt(3) * (q + r / 2), cy = 1.5 * r;
+    for (var r = 0; r < rows.length; r++) {
+      for (var q = 0; q < rows[r]; q++) {
+        final cx = sqrt(3) * (q - (rows[r] - 1) / 2), cy = 1.5 * (r - (rows.length - 1) / 2);
         final h = hexX.length;
         hexX.add(cx);
         hexY.add(cy);
@@ -42,19 +41,29 @@ class Topology {
         }
       }
     }
-    coast = [
-      for (var e = 0; e < edges.length; e++)
-        if (edgeHexes[e].length == 1) e,
-    ]..sort((a, b) => _angle(a).compareTo(_angle(b)));
+    // Walk around the coast so that neighbours in the list touch each other.
+    bool shore(int e) => edgeHexes[e].length == 1;
+    var e = [
+      for (var i = 0; i < edges.length; i++)
+        if (shore(i)) i,
+    ].first;
+    var v = edges[e][1];
+    do {
+      coast.add(e);
+      e = cornerEdges[v].firstWhere((x) => x != e && shore(x));
+      v = other(e, v);
+    } while (e != coast.first);
   }
 
-  static final Topology i = Topology._();
+  /// 19 hexes, for up to four players.
+  static final Topology small = Topology._(const [3, 4, 5, 4, 3]);
+
+  /// 30 hexes, for five or six players.
+  static final Topology large = Topology._(const [3, 4, 5, 6, 5, 4, 3]);
 
   final List<double> hexX = [], hexY = [], vx = [], vy = [];
   final List<List<int>> hexCorners = [], cornerHexes = [], cornerEdges = [], edges = [], edgeHexes = [];
-  late final List<int> coast;
-
-  double _angle(int e) => atan2(vy[edges[e][0]] + vy[edges[e][1]], vx[edges[e][0]] + vx[edges[e][1]]);
+  final List<int> coast = [];
 
   int other(int e, int v) => edges[e][0] == v ? edges[e][1] : edges[e][0];
 
@@ -78,12 +87,15 @@ int _sum(List<int> l) => l.fold(0, (a, b) => a + b);
 class CatanGame extends Game {
   CatanGame(this.playerCount, {Random? random}) : _rng = random ?? Random.secure() {
     final n = playerCount;
-    terrain = [0, 0, 0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5]..shuffle(_rng);
+    final big = n > 4;
+    final tiles = big ? const [6, 5, 6, 6, 5, 2] : const [4, 3, 4, 4, 3, 1];
+    terrain = [for (var t = 0; t < 6; t++) ...List.filled(tiles[t], t)]..shuffle(_rng);
+    bank = List.filled(5, big ? 24 : 19);
     numbers = _dealNumbers();
     robber = terrain.indexOf(5);
-    final kinds = [0, 1, 2, 3, 4, 5, 5, 5, 5]..shuffle(_rng);
-    const spots = [0, 3, 7, 10, 13, 17, 20, 23, 27];
-    harbors = {for (var i = 0; i < 9; i++) Topology.i.coast[spots[i]]: kinds[i]};
+    final kinds = [0, 1, 2, 3, 4, if (big) 2, for (var i = 0; i < (big ? 5 : 4); i++) 5]..shuffle(_rng);
+    final coast = _t.coast;
+    harbors = {for (var i = 0; i < kinds.length; i++) coast[i * coast.length ~/ kinds.length]: kinds[i]};
     hands = List.generate(n, (_) => List.filled(5, 0));
     cards = List.generate(n, (_) => List.filled(5, 0));
     handSizes = List.filled(n, 0);
@@ -91,11 +103,11 @@ class CatanGame extends Game {
     knights = List.filled(n, 0);
     fresh = List.filled(5, 0);
     _deck = [
-      ...List.filled(14, kKnight),
+      ...List.filled(big ? 20 : 14, kKnight),
       ...List.filled(5, kPoint),
-      ...List.filled(2, kRoads),
-      ...List.filled(2, kPlenty),
-      ...List.filled(2, kMonopoly),
+      ...List.filled(big ? 3 : 2, kRoads),
+      ...List.filled(big ? 3 : 2, kPlenty),
+      ...List.filled(big ? 3 : 2, kMonopoly),
     ]..shuffle(_rng);
     deckSize = _deck.length;
   }
@@ -151,7 +163,7 @@ class CatanGame extends Game {
   Map<int, int> settlements = {};
   Map<int, int> cities = {};
   Map<int, int> roads = {};
-  List<int> bank = List.filled(5, 19);
+  late List<int> bank;
 
   /// Null for a player whose hand the viewer may not see.
   late List<List<int>?> hands;
@@ -182,18 +194,33 @@ class CatanGame extends Game {
   int? _winner;
   List<Json> log = [];
 
-  static final Topology _t = Topology.i;
+  late final Topology _t = playerCount > 4 ? Topology.large : Topology.small;
+
+  /// The island this game is played on.
+  Topology get island => _t;
 
   List<int> _dealNumbers() {
-    final pool = [2, 3, 3, 4, 4, 5, 5, 6, 6, 8, 8, 9, 9, 10, 10, 11, 11, 12];
+    final pool = playerCount > 4
+        ? [
+            2,
+            2,
+            12,
+            12,
+            for (final n in const [3, 4, 5, 6, 8, 9, 10, 11]) ...[n, n, n],
+          ]
+        : [
+            2,
+            12,
+            for (final n in const [3, 4, 5, 6, 8, 9, 10, 11]) ...[n, n],
+          ];
     while (true) {
       pool.shuffle(_rng);
       var k = 0;
       final out = [for (final t in terrain) t == 5 ? 0 : pool[k++]];
       bool hot(int h) => out[h] == 6 || out[h] == 8;
       var ok = true;
-      for (var a = 0; a < 19 && ok; a++) {
-        for (var b = a + 1; b < 19 && ok; b++) {
+      for (var a = 0; a < out.length && ok; a++) {
+        for (var b = a + 1; b < out.length && ok; b++) {
           if (hot(a) && hot(b) && _t.hexesTouch(a, b)) ok = false;
         }
       }
@@ -371,7 +398,7 @@ class CatanGame extends Game {
   }
 
   static List<int> _resources(Object? raw) {
-    if (raw is! List || raw.length != 5 || raw.any((x) => x is! int || x < 0 || x > 19)) {
+    if (raw is! List || raw.length != 5 || raw.any((x) => x is! int || x < 0 || x > 24)) {
       throw const GameError('Geçersiz istek.', 'Invalid request.');
     }
     return List<int>.from(raw);
@@ -413,7 +440,7 @@ class CatanGame extends Game {
         _need(phase == 'roll');
         _roll([_rng.nextInt(6) + 1, _rng.nextInt(6) + 1]);
       case 'robber':
-        _moveRobber(player, _index(move['h'], 19), move['from'] as int?);
+        _moveRobber(player, _index(move['h'], terrain.length), move['from'] as int?);
       case 'buy':
         _need(phase == 'main');
         if (_deck.isEmpty) throw const GameError('Kart kalmadı.', 'No cards left.');
@@ -518,7 +545,7 @@ class CatanGame extends Game {
   /// Pays out every hex showing [number]; public so tests can call it.
   void produce(int number) {
     final due = List.generate(playerCount, (_) => List.filled(5, 0));
-    for (var h = 0; h < 19; h++) {
+    for (var h = 0; h < terrain.length; h++) {
       if (numbers[h] != number || h == robber) continue;
       for (final v in _t.hexCorners[h]) {
         final o = ownerAt(v);

@@ -386,6 +386,52 @@ class Die extends StatelessWidget {
   }, width: size);
 }
 
+/// The app's mark: two tumbling dice.
+void drawLogo(Canvas c, Size s) {
+  void die(Offset o, double r, double turn, Color face, Color pip, List<Offset> pips) {
+    c.save();
+    c.translate(o.dx, o.dy);
+    c.rotate(turn);
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: r * 2, height: r * 2),
+        Radius.circular(r * .42),
+      ),
+      _fill(face),
+    );
+    for (final p in pips) {
+      c.drawCircle(p * r * .5, r * .17, _fill(pip));
+    }
+    c.restore();
+  }
+
+  final r = s.height * .3;
+  die(Offset(s.width * .34, s.height * .4), r, -.28, kSun, kInk, const [
+    Offset(-1, -1),
+    Offset(1, 1),
+    Offset.zero,
+  ]);
+  die(Offset(s.width * .69, s.height * .64), r, .3, kCoral, kPaper, const [
+    Offset(-1, -1), Offset(1, 1), Offset(-1, 1), Offset(1, -1), //
+  ]);
+}
+
+/// A faint board behind the home screen.
+void drawBackdrop(Canvas c, Size s) {
+  final q = max(s.shortestSide / 5, 90.0);
+  c.save();
+  c.clipRect(Offset.zero & s);
+  c.translate(s.width, 0);
+  c.rotate(.42);
+  final p = _fill(const Color(0xFF1B3B43));
+  for (var x = -9; x < 3; x++) {
+    for (var y = -3; y < 12; y++) {
+      if ((x + y).isEven) c.drawRect(Rect.fromLTWH(x * q, y * q, q, q), p);
+    }
+  }
+  c.restore();
+}
+
 /// Lid art for the home screen.
 void drawLid(Canvas c, Size s, String game) {
   c.save();
@@ -461,10 +507,13 @@ class ColonyPainter extends CustomPainter {
   final int? picked;
   final Color color;
 
-  static double scaleFor(Size s) => min(s.width / 10.5, s.height / 9.9);
-  static Offset spot(Size s, String mode, int i) {
-    final t = Topology.i;
-    final k = scaleFor(s);
+  /// How far the sea reaches beyond the middle of the outer hexes.
+  static const _sea = 1.95;
+
+  static double scaleFor(Size s, Topology t) =>
+      min(s.width / (2 * (t.hexX.reduce(max) + _sea)), s.height / (2 * (t.hexY.reduce(max) + _sea)));
+
+  static Offset spot(Size s, Topology t, String mode, int i) {
     final p = switch (mode) {
       'corner' => Offset(t.vx[i], t.vy[i]),
       'edge' => Offset(
@@ -473,22 +522,20 @@ class ColonyPainter extends CustomPainter {
       ),
       _ => Offset(t.hexX[i], t.hexY[i]),
     };
-    return s.center(p * k);
+    return s.center(p * scaleFor(s, t));
   }
 
   @override
   void paint(Canvas c, Size s) {
-    final t = Topology.i;
-    final k = scaleFor(s);
-    Offset v(int i) => spot(s, 'corner', i);
-    Offset h(int i) => spot(s, 'hex', i);
-    c.drawPath(
-      (Path()..addPolygon([
-        for (var i = 0; i < 6; i++) s.center(Offset(cos(pi / 3 * i), sin(pi / 3 * i)) * 5.3 * k),
-      ], true)),
-      _fill(kSea)..strokeJoin = StrokeJoin.round,
-    );
-    for (var i = 0; i < 19; i++) {
+    final t = g.island;
+    final k = scaleFor(s, t);
+    Offset v(int i) => spot(s, t, 'corner', i);
+    Offset h(int i) => spot(s, t, 'hex', i);
+    final hexes = g.terrain.length;
+    for (var i = 0; i < hexes; i++) {
+      c.drawCircle(h(i), k * _sea, _fill(kSea));
+    }
+    for (var i = 0; i < hexes; i++) {
       c.drawPath(hexPath(h(i), k * 1.12), _fill(const Color(0xFF6FB9CF)));
     }
     for (final e in g.harbors.entries) {
@@ -508,7 +555,7 @@ class ColonyPainter extends CustomPainter {
         drawText(c, '3:1', o, k * .25, kInk);
       }
     }
-    for (var i = 0; i < 19; i++) {
+    for (var i = 0; i < hexes; i++) {
       drawTile(c, g.terrain[i], h(i), k);
       if (g.numbers[i] > 0) drawNumber(c, g.numbers[i], h(i) + Offset(0, k * .06), k);
     }
@@ -523,7 +570,7 @@ class ColonyPainter extends CustomPainter {
       drawCity(c, v(x.key), k * .34, kSeatColors[x.value]);
     }
     for (final i in spots) {
-      final o = spot(s, mode, i);
+      final o = spot(s, t, mode, i);
       if (i == picked) continue;
       if (mode == 'hex') {
         c.drawPath(hexPath(o, k * .8), _stroke(kPaper.withValues(alpha: .85), k * .06));
@@ -534,7 +581,7 @@ class ColonyPainter extends CustomPainter {
     }
     final p = picked;
     if (p != null) {
-      final o = spot(s, mode, p);
+      final o = spot(s, t, mode, p);
       switch (mode) {
         case 'edge':
           drawRoad(c, v(t.edges[p][0]), v(t.edges[p][1]), k * .17, color);

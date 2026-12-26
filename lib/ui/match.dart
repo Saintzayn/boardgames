@@ -9,6 +9,7 @@ import 'colony_view.dart';
 import 'duel_view.dart';
 import 'rules.dart';
 import 'theme.dart';
+import 'widgets.dart';
 
 /// Hosts a session: the lobby while waiting, the board while playing.
 class MatchScreen extends StatefulWidget {
@@ -33,6 +34,7 @@ class _MatchScreenState extends State<MatchScreen> {
   void dispose() {
     final x = s;
     if (x is OnlineSession) x.close();
+    if (x is LocalSession) x.close();
     super.dispose();
   }
 
@@ -52,7 +54,7 @@ class _MatchScreenState extends State<MatchScreen> {
                   'Oda bu cihazda çalışıyor. Çıkarsan herkes için kapanır.',
                   'The room runs on this device. If you leave, it closes for everyone.',
                 )
-              : s.shared
+              : !s.hasRoom
               ? tx('Oyun silinir.', 'The game will be lost.')
               : tx('Aynı kodla geri dönebilirsin.', 'You can come back with the same code.'),
         ),
@@ -176,7 +178,7 @@ class ResultBar extends StatelessWidget {
                 onPressed: session.rematch,
                 child: Text(tx('Tekrar oyna', 'Play again')),
               ),
-              if (!session.shared)
+              if (session.hasRoom)
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: kInk,
@@ -211,113 +213,166 @@ class _Lobby extends StatelessWidget {
     final info = gameCatalog[s.gameId]!;
     final members = s.members;
     final enough = members.length >= info.minPlayers;
+    final many = info.minPlayers != info.maxPlayers;
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
           children: [
-            Text(
-              tx('Arkadaşların bu kodu girsin', 'Friends join with this code'),
-              style: const TextStyle(color: kMuted, fontSize: 15),
-            ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: SelectableText(
-                      prettyCode(s.code),
-                      style: kDisplay.copyWith(fontSize: 54, letterSpacing: 2, color: kSun),
-                    ),
+            Material(
+              color: kTile,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: () => _copy(context, s.code),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 16, 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              tx('Arkadaşların bu kodu girsin', 'Friends join with this code'),
+                              style: const TextStyle(color: kSoft, fontSize: 15),
+                            ),
+                            FittedBox(
+                              child: Text(
+                                prettyCode(s.code),
+                                style: kDisplay.copyWith(fontSize: 50, letterSpacing: 2, color: kSun),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Icon(Icons.copy, color: kSoft, semanticLabel: tx('Kopyala', 'Copy')),
+                    ],
                   ),
                 ),
-                IconButton(
-                  tooltip: tx('Kopyala', 'Copy'),
-                  onPressed: () => _copy(context, s.code),
-                  icon: const Icon(Icons.copy),
-                ),
-              ],
+              ),
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 16),
             if (s.isHost) ...[
-              Row(
-                spacing: 8,
-                children: [
-                  for (final id in gameCatalog.keys)
-                    Expanded(
-                      child: id == s.gameId
-                          ? FilledButton(
-                              style: FilledButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                              ),
-                              onPressed: () {},
-                              child: FittedBox(child: Text(gameName(id))),
-                            )
-                          : OutlinedButton(
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 6),
-                              ),
-                              onPressed: () => s.chooseGame(id),
-                              child: FittedBox(child: Text(gameName(id))),
-                            ),
-                    ),
-                ],
+              FieldLabel(tx('Oyun', 'Game')),
+              ChoiceBar<String>(
+                options: {for (final id in gameCatalog.keys) id: gameName(id)},
+                value: s.gameId,
+                onChanged: s.chooseGame,
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 14),
             ],
-            Container(
-              decoration: BoxDecoration(color: kPanel, borderRadius: BorderRadius.circular(14)),
-              child: Column(
-                children: [
-                  for (final (i, m) in members.indexed)
-                    ListTile(
-                      leading: CircleAvatar(
-                        radius: 13,
-                        backgroundColor: i >= info.maxPlayers
-                            ? kLine
-                            : info.id == 'colony'
-                            ? kSeatColors[i]
-                            : (i == 0 ? kPaper : const Color(0xFF26262C)),
-                      ),
-                      title: Text(m['name'] as String, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: i >= info.maxPlayers
-                          ? Text(tx('izleyici', 'watching'))
-                          : m['host'] == true
-                          ? Text(tx('oda sahibi', 'host'))
-                          : null,
-                      trailing: s.isHost && i > 0
-                          ? IconButton(
-                              tooltip: tx('Yukarı taşı', 'Move up'),
-                              onPressed: () => s.moveUp(i),
-                              icon: const Icon(Icons.arrow_upward),
-                            )
-                          : null,
+            FieldLabel(
+              many
+                  ? tx(
+                      'Oyuncular: ${members.length} (${info.minPlayers}-${info.maxPlayers} kişi oynanır)',
+                      'Players: ${members.length} (for ${info.minPlayers} to ${info.maxPlayers})',
+                    )
+                  : tx(
+                      'Oyuncular: ${members.length}/${info.maxPlayers}',
+                      'Players: ${members.length}/${info.maxPlayers}',
                     ),
-                ],
-              ),
             ),
-            const SizedBox(height: 20),
+            Material(
+              color: kTile,
+              borderRadius: BorderRadius.circular(16),
+              clipBehavior: Clip.antiAlias,
+              child: Column(children: [for (final (i, m) in members.indexed) _member(i, m, info)]),
+            ),
+            const SizedBox(height: 10),
+            if (s.isHost && members.length < info.maxPlayers) ...[
+              OptionTile(
+                icon: Icons.smart_toy,
+                title: tx('Bot ekle', 'Add a bot'),
+                subtitle: tx('Boş yere bilgisayar oturur.', 'The computer takes an empty seat.'),
+                onTap: () => s.addBot(1),
+              ),
+              const SizedBox(height: 10),
+            ],
+            const SizedBox(height: 6),
             if (s.isHost)
               FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(54)),
                 onPressed: enough ? s.start : null,
                 child: Text(
                   enough
                       ? tx('Oyunu başlat', 'Start the game')
-                      : tx(
-                          'Oyuncu bekleniyor (${members.length}/${info.minPlayers})',
-                          'Waiting for players (${members.length}/${info.minPlayers})',
-                        ),
+                      : tx('Bir oyuncu daha gerekli', 'One more player needed'),
                 ),
               )
             else
               Text(
                 tx('Oda sahibinin başlatması bekleniyor.', 'Waiting for the host to start.'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: kMuted),
+                style: const TextStyle(color: kSoft),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static bool _light(int i, GameInfo info) => info.id == 'colony' ? i == 2 : i == 0;
+
+  Widget _member(int i, Json m, GameInfo info) {
+    final bot = m['bot'] as int?;
+    final plays = i < info.maxPlayers;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
+      child: SizedBox(
+        height: 44,
+        child: Row(
+          children: [
+            Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: !plays
+                    ? kLine
+                    : info.id == 'colony'
+                    ? kSeatColors[i]
+                    : (i == 0 ? kPaper : const Color(0xFF26262C)),
+              ),
+              child: bot == null
+                  ? null
+                  : Icon(Icons.smart_toy, size: 15, color: _light(i, info) ? kInk : kPaper),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(
+                m['name'] as String,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+              ),
+            ),
+            if (!plays)
+              Text(tx('izleyici', 'watching'), style: const TextStyle(color: kSoft))
+            else if (m['host'] == true)
+              Text(tx('oda sahibi', 'host'), style: const TextStyle(color: kSoft)),
+            if (bot != null && s.isHost)
+              TextButton.icon(
+                onPressed: () => s.setLevel(i, (bot + 1) % 3),
+                icon: const Icon(Icons.speed, size: 18),
+                label: Text(levelName(bot)),
+              )
+            else if (bot != null)
+              Text(levelName(bot), style: const TextStyle(color: kSoft)),
+            if (s.isHost && i > 0)
+              IconButton(
+                tooltip: tx('Yukarı taşı', 'Move up'),
+                onPressed: () => s.moveUp(i),
+                icon: const Icon(Icons.arrow_upward, size: 20),
+              ),
+            if (s.isHost && bot != null)
+              IconButton(
+                tooltip: tx('Botu çıkar', 'Remove the bot'),
+                onPressed: () => s.removeBot(i),
+                icon: const Icon(Icons.close, size: 20),
+              ),
+            const SizedBox(width: 6),
           ],
         ),
       ),

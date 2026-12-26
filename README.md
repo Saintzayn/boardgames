@@ -1,6 +1,6 @@
 # Boardgames
 
-Arkadaşlarla telefonda ve bilgisayarda oynanan masa oyunları: satranç, dama ve Koloni (2-4 kişilik, altıgen adada yerleşme ve takas oyunu).
+Arkadaşlarla telefonda ve bilgisayarda oynanan masa oyunları: satranç, dama ve Koloni (2-6 kişilik, altıgen adada yerleşme ve takas oyunu).
 
 ## Kurulum
 
@@ -12,6 +12,7 @@ Arkadaşlara vermek için: `flutter build apk --release` (çıktı: `build/app/o
 
 ## Birlikte oynama
 
+- **Botlara karşı:** kolay, orta ve zor. Odalarda boş yerlere de bot eklenebilir.
 - **Bu cihazda:** tek cihaz elden ele geçer.
 - **Aynı Wi-Fi:** biri oda kurar, diğerleri ekrandaki 7 haneli kodu girer. Oda, kuran kişinin cihazında çalışır; uygulama açık kalmalı. Windows güvenlik duvarı sorarsa izin ver.
 - **İnternet:** odalar internetteki bir sunucuda durur (aşağıya bak).
@@ -24,7 +25,7 @@ Bilgisayarda denemek için: `dart run bin/server.dart 8080`
 
 ## Yapı
 
-- `lib/engine`: oyun kuralları (arayüzden bağımsız)
+- `lib/engine`: oyun kuralları ve botlar (arayüzden bağımsız)
 - `lib/net`: odalar, sunucu, bağlantı
 - `lib/ui`: ekranlar ve çizimler
 - `test`: `flutter test`

@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:boardgames/engine/bot.dart';
 import 'package:boardgames/engine/catan.dart';
 import 'package:boardgames/engine/checkers.dart';
 import 'package:boardgames/engine/chess.dart';
@@ -146,7 +147,7 @@ void main() {
 
   group('colony', () {
     test('the island has 54 corners, 72 edges and no touching 6s and 8s', () {
-      final t = Topology.i;
+      final t = Topology.small;
       expect((t.vx.length, t.edges.length, t.coast.length), (54, 72, 30));
       for (var s = 0; s < 30; s++) {
         final g = CatanGame(4, random: Random(s));
@@ -160,6 +161,17 @@ void main() {
       }
     });
 
+    test('five and six players get the larger island', () {
+      final t = Topology.large;
+      expect((t.hexX.length, t.vx.length, t.edges.length, t.coast.length), (30, 80, 109, 38));
+      for (var s = 0; s < 10; s++) {
+        final g = CatanGame(6, random: Random(s));
+        expect((g.terrain.length, g.numbers.where((n) => n > 0).length, g.harbors.length), (30, 28, 11));
+        final corners = [for (final e in g.harbors.keys) ...t.edges[e]];
+        expect(corners.toSet().length, 22); // no corner has two harbours
+      }
+    });
+
     test('settlements keep their distance and setup snakes', () {
       final g = CatanGame(3, random: Random(1));
       final order = <int>[];
@@ -168,7 +180,7 @@ void main() {
           order.add(g.turn);
           final v = g.settlementSpots(g.turn).first;
           g.apply(g.turn, {'a': 'settle', 'v': v});
-          expect(g.settlementSpots(g.turn).any(Topology.i.neighbours(v).contains), false);
+          expect(g.settlementSpots(g.turn).any(Topology.small.neighbours(v).contains), false);
         } else {
           g.apply(g.turn, {'a': 'road', 'e': g.roadSpots(g.turn).first});
         }
@@ -224,7 +236,7 @@ void main() {
     test('an opponent settlement cuts the longest road', () {
       final g = CatanGame(2, random: Random(1));
       // Six neighbouring edges along the coast form one straight road.
-      final t = Topology.i;
+      final t = Topology.small;
       final used = t.coast.sublist(0, 6);
       final middle = t.edges[used[2]].firstWhere(t.edges[used[3]].contains);
       for (final e in used) {
@@ -233,6 +245,34 @@ void main() {
       expect(g.roadLength(0), 6);
       g.settlements[middle] = 1;
       expect(g.roadLength(0), 3);
+    });
+  });
+
+  group('bots', () {
+    /// Plays one whole game; every bot move must be legal.
+    Game playOut(String id, List<int> levels, int seed) {
+      final rng = Random(seed);
+      final g = id == 'colony' ? CatanGame(levels.length, random: rng) : gameCatalog[id]!.create(2);
+      for (var i = 0; !g.over; i++) {
+        if (i > 9000) throw StateError('the game does not end');
+        final p = g.waitingFor.first;
+        final view = jsonDecode(jsonEncode(botView(g, p))) as Json;
+        g.apply(p, botMove(id, view, p, levels[p], const Duration(milliseconds: 15), rng));
+      }
+      return g;
+    }
+
+    test('finish colony games of every size', () {
+      for (var n = 2; n <= 6; n++) {
+        playOut('colony', [for (var i = 0; i < n; i++) i % 3], n);
+      }
+    });
+
+    test('medium beats easy at chess and checkers', () {
+      for (final id in ['chess', 'checkers']) {
+        expect(playOut(id, [0, 1], 1).winner, 1);
+        expect(playOut(id, [1, 0], 2).winner, 0);
+      }
     });
   });
 }
