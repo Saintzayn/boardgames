@@ -12,6 +12,7 @@ import 'land_view.dart';
 import 'rules.dart';
 import 'sounds.dart';
 import 'theme.dart';
+import 'vault_view.dart';
 import 'widgets.dart';
 import 'words_view.dart';
 
@@ -174,6 +175,7 @@ class _MatchScreenState extends State<MatchScreen> {
                               'colony' => ColonyView(s),
                               'words' => WordsView(s),
                               'land' => LandView(s),
+                              'vault' => VaultView(s),
                               _ => DuelView(s),
                             },
                     ),

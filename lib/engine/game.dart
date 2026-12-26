@@ -3,6 +3,7 @@ import 'checkers.dart';
 import 'chess.dart';
 import 'hidden_words.dart';
 import 'land.dart';
+import 'vault.dart';
 
 /// Thrown when a move is not allowed. Carries the text in both app languages.
 class GameError implements Exception {
@@ -59,6 +60,7 @@ final Map<String, GameInfo> gameCatalog = {
   'checkers': GameInfo('checkers', 2, 2, (n, l) => CheckersGame()),
   'colony': GameInfo('colony', 2, 6, (n, l) => CatanGame(n)),
   'land': GameInfo('land', 2, 6, (n, l) => LandGame(n)),
+  'vault': GameInfo('vault', 2, 6, (n, l) => VaultGame(n)),
   'words': GameInfo('words', 2, 10, (n, l) => HiddenWordsGame(n, l), bots: false),
 };
 

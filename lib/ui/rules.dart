@@ -7,12 +7,15 @@ import '../engine/checkers.dart';
 import '../engine/chess.dart';
 import '../engine/game.dart';
 import '../engine/land.dart';
+import '../engine/vault.dart';
 import 'app_state.dart';
 import 'art.dart';
 import 'colony_view.dart';
 import 'duel_view.dart';
 import 'land_view.dart';
 import 'theme.dart';
+import 'vault_art.dart';
+import 'vault_view.dart';
 import 'widgets.dart';
 import 'words_view.dart';
 
@@ -45,6 +48,7 @@ List<_Lesson> _lessonsFor(String id) => switch (id) {
       'checkers' => _checkers(),
       'words' => _words(),
       'land' => _land(),
+      'vault' => _vault(),
       _ => _colony(),
     };
 
@@ -848,5 +852,112 @@ List<_Lesson> _land() => [
             _iconRow(Icons.casino, tx('Üst üste üç çift atarsan', 'Rolling three doubles in a row')),
           ],
         ),
+      ),
+    ];
+
+// ---- Dark Vault ----
+
+Widget _cards(List<Widget> all) => FittedBox(
+      child: Row(mainAxisSize: MainAxisSize.min, spacing: 10, children: all),
+    );
+
+int _loot(String en) => kLoot.indexWhere((c) => c.en == en);
+
+List<_Lesson> _vault() => [
+      _Lesson(
+        tx('Amaç', 'Goal'),
+        tx(
+          'Mahzende canavar yenerek seviye atla. $kTopLevel. seviyeye gelince mahzenin bekçisiyle dövüşebilirsin. Bekçiyi ilk yenen kazanır.',
+          'Gain levels by beating monsters. At level $kTopLevel you may face the guardian of the vault. The first to beat it wins.',
+        ),
+        _cards(const [
+          VaultCard.door(18, width: 96),
+          VaultCard.door(19, width: 96),
+          VaultCard.door(20, width: 96),
+        ]),
+      ),
+      _Lesson(
+        tx('Kahramanlar', 'Heroes'),
+        tx(
+          'Başta herkes bir kahraman seçer. Her birinin ayrı bir yeteneği var. Oyuncunun kutusuna dokunursan yeteneğini ve üstündekileri görürsün.',
+          'Everybody chooses a hero with a talent of its own. Tap a player to see their talent and what they wear.',
+        ),
+        FittedBox(child: Row(children: [for (var h = 0; h < kHeroes; h++) HeroIcon(h, size: 84)])),
+      ),
+      _Lesson(
+        tx('Kapı seç', 'Choose a door'),
+        tx(
+          'Her turda iki kapıdan birini açarsın. Rengi ve sesi tehlikeyi belli eder: yeşil zayıf, turuncu orta, kırmızı güçlü canavar. Mavi kapıda canavar yok, ama tuzak olabilir.',
+          'Each turn you open one of two doors. The light tells the danger: green is a weak monster, orange a middling one, red a strong one. Blue hides no monster, but perhaps a trap.',
+        ),
+        FittedBox(
+          child: Row(
+            spacing: 12,
+            children: [
+              for (var d = 0; d < 4; d++)
+                Drawing(('lesson-door', d), (c, s) => drawVaultDoor(c, (Offset.zero & s).deflate(2), d),
+                    width: 84, height: 118),
+            ],
+          ),
+        ),
+      ),
+      _Lesson(
+        tx('Dövüş', 'Fighting'),
+        tx(
+          'Gücün, seviyen artı eşyaların artı şans zarın. Canavarı geçersen kazanırsın, eşitlik yetmez. Geride kalırsan iksir at ya da birinden ganimet karşılığı yardım iste.',
+          'Your strength is your level plus gear plus the luck die. You need more than the monster; a tie is not enough. If you are behind, play a brew or offer somebody loot for their help.',
+        ),
+        _cards([
+          const VaultCard.door(9, width: 92),
+          VaultCard.loot(_loot('Short Sword'), width: 92),
+          VaultCard.loot(_loot('Potion of Might'), width: 92),
+        ]),
+      ),
+      _Lesson(
+        tx('Karışmak', 'Interfering'),
+        tx(
+          'Başkasının dövüşünde de kart atabilirsin: canavarı güçlendir, ikinci bir canavar çağır ya da iksirini canavara ver. Kan ve unutuş gibi lanetler ise kendi turunda atılır.',
+          'You can play cards in other fights too: strengthen the monster, call a second one, or give it your brew. Curses are used on your own turn.',
+        ),
+        _cards([
+          for (final n in const ['Blood Rage', 'Calling Horn', 'Curse of Decay'])
+            VaultCard.loot(_loot(n), width: 92),
+        ]),
+      ),
+      _Lesson(
+        tx('Kaçmak ve can', 'Escaping and hearts'),
+        tx(
+          'Kaybedersen kaçmak için zar atarsın, genelde $kFleeTarget ya da 6 gerekir. Kaçamazsan canın gider. $kHearts canın da biterse elindeki kartları ve en iyi eşyanı bırakıp yeniden başlarsın, seviyen kalır.',
+          'If you lose, you roll to escape and usually need $kFleeTarget or 6. Fail and you lose hearts. When all $kHearts are gone you drop your hand and your best item but keep your level.',
+        ),
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Die(5, size: 62),
+            SizedBox(width: 20),
+            Icon(Icons.favorite, size: 48, color: kCoral),
+            Icon(Icons.favorite, size: 48, color: kCoral),
+            Icon(Icons.favorite, size: 48, color: kLine),
+          ],
+        ),
+      ),
+      _Lesson(
+        tx('Altın', 'Gold'),
+        tx(
+          'İstemediğin kartları sat. $kHealCost altın 1 can, $kTrainCost altın 1 seviye verir. Tur sonunda elinde en çok $kHandLimit kart kalabilir.',
+          'Sell what you do not need. $kHealCost gold buys a heart, $kTrainCost gold a level. You may keep at most $kHandLimit cards when your turn ends.',
+        ),
+        _cards([
+          for (final n in const ['Leather Cap', 'Drake Scale', 'Sun Seal'])
+            VaultCard.loot(_loot(n), width: 92),
+        ]),
+      ),
+      _Lesson(
+        tx('Bekçi', 'The guardian'),
+        tx(
+          'Bekçiyle tek başına dövüşürsün, kimse yardım edemez ama herkes karışabilir. Kazandığı her dövüş onu kalıcı olarak 1 zayıflatır. $kVaultRounds. turda kimse yenememişse en yüksek seviye kazanır.',
+          'You face the guardian alone: nobody can join you, but anyone can interfere. Every fight it wins weakens it by 1 for good. If it still stands after round $kVaultRounds, the highest level wins.',
+        ),
+        _cards(const [VaultCard.door(18, width: 120)]),
       ),
     ];

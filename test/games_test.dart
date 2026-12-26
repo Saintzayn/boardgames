@@ -8,6 +8,7 @@ import 'package:boardgames/engine/chess.dart';
 import 'package:boardgames/engine/game.dart';
 import 'package:boardgames/engine/hidden_words.dart';
 import 'package:boardgames/engine/land.dart';
+import 'package:boardgames/engine/vault.dart';
 import 'package:boardgames/engine/word_list.dart';
 import 'package:boardgames/engine/sound_cues.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -279,6 +280,14 @@ void main() {
       }
     });
 
+    test('finish vault games of every size', () {
+      for (var n = 2; n <= 6; n++) {
+        final g = playOut('vault', [for (var i = 0; i < n; i++) i % 3], n) as VaultGame;
+        expect(g.winner != null, true);
+        expect(g.gold.every((x) => x >= 0) && g.hearts.every((x) => x > 0 && x <= kHearts), true);
+      }
+    });
+
     test('medium beats easy at chess and checkers', () {
       for (final id in ['chess', 'checkers']) {
         expect(playOut(id, [0, 1], 1).winner, 1);
@@ -476,6 +485,141 @@ void main() {
       g.debts = [Debt(0, 1, 5000)];
       g.apply(0, {'a': 'quit'});
       expect((g.over, g.winner, g.owner[31]), (true, 1, 1));
+    });
+  });
+
+  group('dark vault', () {
+    int loot(String en) => kLoot.indexWhere((c) => c.en == en);
+    int door(String en) => kDoors.indexWhere((c) => c.en == en);
+    VaultGame start(List<int> heroes, {int seed = 1}) {
+      final g = VaultGame(heroes.length, random: Random(seed));
+      for (var p = 0; p < heroes.length; p++) {
+        g.apply(p, {'a': 'hero', 'i': heroes[p]});
+        g.hands[p].clear();
+      }
+      return g;
+    }
+
+    /// Opens a door with a known monster behind it.
+    void meet(VaultGame g, String monster) {
+      g.doors = [door(monster), door(monster)];
+      g.apply(g.turn, {'a': 'door', 'i': 0});
+    }
+
+    void rejects(void Function() f) {
+      var failed = false;
+      try {
+        f();
+      } on GameError {
+        failed = true;
+      }
+      expect(failed, true);
+    }
+
+    test('every hero is taken once and hands stay secret', () {
+      final g = VaultGame(3, random: Random(2));
+      g.apply(1, {'a': 'hero', 'i': 2});
+      rejects(() => g.apply(0, {'a': 'hero', 'i': 2}));
+      g.apply(0, {'a': 'hero', 'i': 0});
+      g.apply(2, {'a': 'hero', 'i': 5});
+      expect(g.phase, 'door');
+      final v = VaultGame.fromJson(jsonDecode(jsonEncode(g.view(1))) as Json);
+      expect(v.hands[1].length, 4);
+      expect(v.hands[0].isEmpty && v.hands[2].isEmpty, true);
+      expect(v.sizes[0], 4);
+      expect(v.doors.isEmpty, true); // not the scout's turn
+    });
+
+    test('two hands hold two small weapons or a big one', () {
+      final g = start([1, 4]);
+      g.hands[0].addAll([loot('Dagger'), loot('Oak Shield'), loot('Rune Sword'), loot('Longbow')]);
+      g.apply(0, {'a': 'wear', 'c': loot('Dagger')});
+      g.apply(0, {'a': 'wear', 'c': loot('Oak Shield')});
+      expect(g.power(0), 4);
+      g.apply(0, {'a': 'wear', 'c': loot('Rune Sword')});
+      expect(g.power(0), 7); // the dagger went back to the hand
+      expect(g.hands[0].contains(loot('Dagger')), true);
+      g.apply(0, {'a': 'wear', 'c': loot('Longbow')});
+      expect(g.power(0), 5);
+    });
+
+    test('a win gives a level and loot, and a draw is no win', () {
+      final g = start([1, 4]);
+      meet(g, 'Cellar Rat');
+      final die = g.fight!.die;
+      expect(g.ourPower, 1 + die);
+      g.apply(0, {'a': 'ready'});
+      expect(g.phase, 'main');
+      expect(g.level[0], die > 1 ? 2 : 1);
+      expect(g.hands[0].length, die > 1 ? 1 : 0);
+    });
+
+    test('helpers share the loot and others can spoil it', () {
+      final g = start([1, 4, 5]);
+      g.level[1] = 6;
+      g.hands[2].add(loot('Ancient Power'));
+      meet(g, 'Black Wolf');
+      g.fight!.extraLoot = 1;
+      g.apply(0, {'a': 'ask', 'p': 1, 'n': 2});
+      expect(g.waitingFor.single, 1);
+      g.apply(1, {'a': 'answer', 'ok': true});
+      final before = g.theirPower;
+      g.apply(0, {'a': 'ready'});
+      expect(g.waitingFor.single, 2);
+      g.apply(2, {'a': 'play', 'c': loot('Ancient Power'), 'side': 0});
+      expect(g.theirPower, before + 7);
+      // The fighter may answer, and brings what is missing.
+      expect(g.waitingFor.single, 0);
+      g.fight!.ours = 30;
+      g.apply(0, {'a': 'ready'});
+      expect(g.hands[1].length, 2);
+      expect(g.hands[0].length, 2);
+      expect(g.level[0], 2);
+      expect(g.level[1], 6);
+    });
+
+    test('losing the last heart costs the hand but not the level', () {
+      final g = start([1, 4]);
+      g.level[1] = 4;
+      g.hearts[1] = 1;
+      g.gear[1].add(loot('Steel Plate'));
+      g.hands[1].add(loot('Dagger'));
+      g.hands[0].add(loot('Open Wound'));
+      g.apply(0, {'a': 'use', 'c': loot('Open Wound'), 'to': 1});
+      expect(g.hearts[1], kHearts);
+      expect(g.hands[1].isEmpty && g.gear[1].isEmpty, true);
+      expect(g.level[1], 4);
+    });
+
+    test('only the guardian gives the last level, and it weakens', () {
+      final g = start([1, 4]);
+      rejects(() => g.apply(0, {'a': 'guardian'}));
+      g.level[0] = kTopLevel;
+      g.gold[0] = 50;
+      rejects(() => g.apply(0, {'a': 'train'}));
+      final full = g.monsterPower(g.guardian);
+      g.apply(0, {'a': 'guardian'});
+      rejects(() => g.apply(0, {'a': 'ask', 'p': 1, 'n': 0}));
+      g.apply(0, {'a': 'ready'});
+      expect(g.monsterPower(g.guardian), full - 1);
+      g.apply(0, {'a': 'end'});
+      g.level[1] = kTopLevel;
+      g.apply(1, {'a': 'guardian'});
+      g.fight!.ours = 40;
+      g.apply(1, {'a': 'ready'});
+      expect(g.over && g.winner == 1, true);
+    });
+
+    test('nobody ends a turn with more than six cards', () {
+      final g = start([1, 4]);
+      meet(g, 'Cellar Rat');
+      g.fight!.ours = 9;
+      g.apply(0, {'a': 'ready'});
+      g.hands[0] = List.filled(7, loot('Dagger'), growable: true);
+      rejects(() => g.apply(0, {'a': 'end'}));
+      g.apply(0, {'a': 'sell', 'c': loot('Dagger')});
+      g.apply(0, {'a': 'end'});
+      expect(g.turn, 1);
     });
   });
 

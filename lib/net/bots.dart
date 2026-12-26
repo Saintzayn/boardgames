@@ -2,6 +2,7 @@ import '../engine/bot.dart';
 import '../engine/catan.dart';
 import '../engine/game.dart';
 import '../engine/land.dart';
+import '../engine/vault.dart';
 import 'think_web.dart' if (dart.library.io) 'think_io.dart';
 
 /// Plays the bot seats of one match. Used by rooms and by solo games alike.
@@ -49,7 +50,7 @@ class BotDriver {
         if (seat == null) return;
         // A short pause lets people follow what the bots are doing.
         final pause =
-            Future<void>.delayed(Duration(milliseconds: game is CatanGame || game is LandGame ? 650 : 500));
+            Future<void>.delayed(Duration(milliseconds: game is VaultGame ? 1000 : game is CatanGame || game is LandGame ? 650 : 500));
         final move = await think(gameId, botView(game, seat), seat, levels[seat]!);
         await pause;
         if (_stopped) return;

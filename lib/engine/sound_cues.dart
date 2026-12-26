@@ -20,6 +20,7 @@ List<String> soundsBetween(String game, Json before, Json after, int? seat) {
     'checkers' => _checkers(before, after),
     'words' => _words(before, after, seat),
     'land' => _land(before, after, seat),
+    'vault' => _vault(before, after, seat),
     _ => _colony(before, after, seat),
   };
   if (game != 'words' && before['over'] != true && after['over'] == true) {
@@ -140,6 +141,39 @@ List<String> _land(Json a, Json b, int? seat) {
     return j['turn'] == seat;
   }
 
+  if (seat != null && seat >= 0 && !mine(a) && mine(b)) add('turn');
+  return out;
+}
+
+List<String> _vault(Json a, Json b, int? seat) {
+  final out = <String>[];
+  void add(String s) {
+    if (!out.contains(s) && out.length < 3) out.add(s);
+  }
+
+  final old = a['log'] as List;
+  final seen = old.isEmpty ? -1 : (old.last as Map)['i'] as int;
+  for (final e in (b['log'] as List).where((e) => (e as Map)['i'] as int > seen)) {
+    switch ((e as Map)['k']) {
+      case 'meet' || 'join':
+        add('robber');
+      case 'room' || 'play' || 'smoke':
+        add('card');
+      case 'fled':
+        add('dice');
+      case 'beat':
+        add('capture');
+      case 'caught' || 'fall' || 'curse':
+        add('wrong');
+      case 'level' || 'heal' || 'help':
+        add('right');
+      case 'sell':
+        add('cash');
+      case 'wear':
+        add('house');
+    }
+  }
+  bool mine(Json j) => (j['waiting'] as List).contains(seat);
   if (seat != null && seat >= 0 && !mine(a) && mine(b)) add('turn');
   return out;
 }

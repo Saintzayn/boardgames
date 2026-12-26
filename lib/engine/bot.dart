@@ -6,6 +6,8 @@ import 'chess.dart';
 import 'game.dart';
 import 'land.dart';
 import 'land_bot.dart';
+import 'vault.dart';
+import 'vault_bot.dart';
 
 /// Difficulty levels: 0 easy, 1 medium, 2 hard.
 const int kBotLevels = 3;
@@ -21,6 +23,7 @@ Json botMove(String game, Json view, int seat, int level, Duration budget, [Rand
     'chess' => _ChessBot(view, level, budget, rng).move(seat),
     'checkers' => _CheckersBot(view, level, budget, rng).move(seat),
     'land' => LandBot(LandGame.fromJson(view), seat, level, rng).move(),
+    'vault' => VaultBot(VaultGame.fromJson(view), seat, level, rng).move(),
     _ => _ColonyBot(CatanGame.fromJson(view), seat, level, rng).move(),
   };
 }

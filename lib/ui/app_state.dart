@@ -67,6 +67,7 @@ String gameName(String id) => switch (id) {
       'checkers' => tx('Dama', 'Checkers'),
       'words' => tx('Gizli Kelimeler', 'Hidden Words'),
       'land' => tx('Metropol', 'Metropolis'),
+      'vault' => tx('Kara Mahzen', 'Dark Vault'),
       _ => tx('Koloni', 'Colony'),
     };
 
@@ -75,5 +76,6 @@ IconData gameIcon(String id) => switch (id) {
       'checkers' => Icons.album,
       'words' => Icons.key,
       'land' => Icons.apartment,
+      'vault' => Icons.shield,
       _ => Icons.hexagon,
     };

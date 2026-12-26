@@ -7,6 +7,7 @@ import '../engine/land.dart';
 import 'app_state.dart';
 import 'land_view.dart' show LandPainter, isPower, kGroupColors, squareTitle;
 import 'theme.dart';
+import 'vault_art.dart' show drawVaultLid;
 
 /// Everything here is drawn by code: there are no image assets.
 
@@ -931,6 +932,8 @@ void drawLid(Canvas c, Size s, String game) {
       drawToken(c, Offset(0, w * .18), w * .3, kSeatColors[0], 3, true);
       drawToken(c, Offset(-w * 1.02, w * .2), w * .3, kSeatColors[1], 0, false);
       c.restore();
+    case 'vault':
+      drawVaultLid(c, s);
     case 'words':
       c.drawRect(Offset.zero & s, _fill(const Color(0xFF5B4B8A)));
       final h = min(max(s.height / 3.4, 46.0), s.width * .31), w = h * 1.55, gap = h * .14;

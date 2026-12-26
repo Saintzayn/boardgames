@@ -1,6 +1,6 @@
 # Boardgames
 
-Arkadaşlarla telefonda ve bilgisayarda oynanan masa oyunları: satranç, dama, Koloni (2-6 kişilik, altıgen adada yerleşme ve takas oyunu), Metropol (2-6 kişilik, mülk alıp kira toplama) ve Gizli Kelimeler (2-10 kişilik, takımlarla ipucu oyunu).
+Arkadaşlarla telefonda ve bilgisayarda oynanan masa oyunları: satranç, dama, Koloni (2-6 kişilik, altıgen adada yerleşme ve takas oyunu), Metropol (2-6 kişilik, mülk alıp kira toplama), Kara Mahzen (2-6 kişilik, canavarlı ve ganimetli zindan kart oyunu) ve Gizli Kelimeler (2-10 kişilik, takımlarla ipucu oyunu).
 
 ## Kurulum
 
