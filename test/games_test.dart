@@ -88,42 +88,58 @@ void main() {
     });
   });
 
-  group('Turkish draughts', () {
-    test('men go forwards or sideways, never back or diagonally', () {
-      final g = CheckersGame.position(put({35: 1, 0: -1}), 0);
-      expect(g.legalMoves().map((m) => m[1]).toSet(), {27, 34, 36});
+  group('checkers', () {
+    test('each side starts with 12 men on dark squares', () {
+      final g = CheckersGame();
+      expect((g.count(0), g.count(1)), (12, 12));
+      expect(g.legalMoves().length, 7);
     });
 
-    test('the longest capture is mandatory and removes pieces at once', () {
-      // 35 can take one piece sideways, or two going up.
-      final g = CheckersGame.position(put({35: 1, 34: -1, 27: -1, 11: -1, 63: -1}), 0);
-      expect(g.legalMoves(), [
-        [35, 19, 3],
-      ]);
+    test('men move one square diagonally forwards', () {
+      final g = CheckersGame.position(put({35: 1, 1: -1}), 0);
+      expect(g.legalMoves().map((m) => m[1]).toSet(), {26, 28});
+    });
+
+    test('capturing is mandatory, must be finished, but the choice is free', () {
+      // 58 can take two pieces, 40 can take one; 63-side pieces may not idle.
+      final g = CheckersGame.position(put({58: 1, 51: -1, 37: -1, 40: 1, 33: -1, 62: 1}), 0);
+      expect(g.legalMoves().map((m) => m.join('-')).toSet(), {'58-44-30', '40-26'});
       expect(
         () => g.apply(0, {
-          'path': [35, 33],
+          'path': [58, 44],
+        }),
+        refused,
+      );
+      expect(
+        () => g.apply(0, {
+          'path': [62, 53],
         }),
         refused,
       );
       g.apply(0, {
-        'path': [35, 19, 3],
+        'path': [58, 44, 30],
       });
-      expect(g.count(1), 2);
-      expect(g.board[3], 2); // crowned on the last row
+      expect(g.count(1), 1);
     });
 
-    test('kings fly and capture from a distance, but cannot turn straight back', () {
-      final g = CheckersGame.position(put({56: 2, 24: -1, 63: -1}), 0);
-      final caps = g.legalMoves();
-      expect(caps.every((m) => m[0] == 56), true);
-      final down = CheckersGame.position(put({56: 2, 40: -1, 24: -1, 7: -1}), 0).legalMoves();
-      expect(down.every((m) => m.length == 3), true);
+    test('men become kings on the last row, and kings move backwards', () {
+      final g = CheckersGame.position(put({10: 1, 62: -2}), 0);
+      g.apply(0, {
+        'path': [10, 1],
+      });
+      expect(g.board[1], 2);
+      final k = CheckersGame.position(put({28: 2, 35: -1, 7: -1}), 0);
+      expect(k.legalMoves(), [
+        [28, 42],
+      ]);
     });
 
     test('a player without moves loses', () {
-      final g = CheckersGame.position(put({9: 1, 24: 1, 16: 1, 17: -1, 8: 0}), 0);
-      g.apply(0, {'path': g.legalMoves().first});
+      final g = CheckersGame.position(put({24: -1, 40: 1, 42: 1, 60: 1}), 0);
+      // 24 is stuck once 33 is filled and 42 backs it up.
+      g.apply(0, {
+        'path': [40, 33],
+      });
       expect((g.over, g.winner), (true, 0));
     });
   });

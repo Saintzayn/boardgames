@@ -77,6 +77,7 @@ class Hub {
   final Map<Peer, (Room, Member)> _where = {};
   final Random _rng = Random.secure();
 
+  static const _noRoom = GameError('Böyle bir oda yok.', 'There is no such room.');
   static const maxRooms = 500;
   static const maxMembers = 10;
 
@@ -84,7 +85,7 @@ class Hub {
     try {
       _handle(peer, msg);
     } on GameError catch (e) {
-      peer.send({'t': 'error', 'tr': e.tr, 'en': e.en});
+      peer.send({'t': 'error', 'tr': e.tr, 'en': e.en, 'gone': identical(e, _noRoom)});
     } catch (_) {
       peer.send({'t': 'error', 'tr': 'Geçersiz istek.', 'en': 'Invalid request.'});
     }
@@ -217,7 +218,7 @@ class Hub {
       room = rooms[code] = Room(code);
     } else {
       room = rooms['${msg['code'] ?? ''}'.toUpperCase()];
-      if (room == null) throw const GameError('Böyle bir oda yok.', 'There is no such room.');
+      if (room == null) throw _noRoom;
     }
 
     var member = room.members.where((m) => m.token == token).firstOrNull;

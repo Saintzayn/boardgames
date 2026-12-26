@@ -89,25 +89,46 @@ class GameServer {
     await _http.close(force: true);
   }
 
-  /// This device's addresses, most likely one first. Virtual adapters
-  /// (VirtualBox, Hyper-V, emulators) go last: friends cannot reach those.
-  static Future<List<String>> addresses() async {
+  /// The address friends on the same Wi-Fi can reach, or null when there is
+  /// none. PCs often have extra virtual adapters (VirtualBox, Hyper-V,
+  /// emulators) that nobody else can reach, so ask the system first which
+  /// adapter it really uses, and only then go by the adapter names.
+  static Future<String?> lanAddress() async {
+    final all = [
+      for (final i in await NetworkInterface.list(type: InternetAddressType.IPv4))
+        for (final a in i.addresses) (i.name, a.address),
+    ];
+    return pickAddress(all, all.length > 1 ? await _routeAddress() : null);
+  }
+
+  /// Chooses from (adapter name, address) pairs; [used] is the address the
+  /// system uses to reach the internet, when known.
+  static String? pickAddress(List<(String, String)> all, String? used) {
     final found = <(int, String)>[];
-    for (final i in await NetworkInterface.list(type: InternetAddressType.IPv4)) {
-      final n = i.name.toLowerCase();
-      for (final a in i.addresses) {
-        if (a.isLoopback || a.isLinkLocal) continue;
-        var score = 0;
-        if (RegExp('virtual|vmware|vethernet|hyper-v|docker|wsl|vpn|tun|tap|rmnet|ccmni').hasMatch(n) ||
-            a.address.startsWith('192.168.56.')) {
-          score += 100;
-        }
-        if (!RegExp('wi-?fi|wlan|wireless|kablosuz|^ap|en0').hasMatch(n)) score += 10;
-        if (!a.address.startsWith('192.168.')) score += 1;
-        found.add((score, a.address));
-      }
+    for (final (name, ip) in all) {
+      final n = name.toLowerCase();
+      if (_virtual.hasMatch(n) || ip.startsWith('192.168.56.') || !_private.hasMatch(ip)) continue;
+      if (ip == used) return ip;
+      final wifi = RegExp('wi-?fi|wlan|wireless|kablosuz|^ap|en0').hasMatch(n);
+      found.add(((wifi ? 0 : 10) + (ip.startsWith('192.168.') ? 0 : 1), ip));
     }
     found.sort((a, b) => a.$1.compareTo(b.$1));
-    return [for (final f in found) f.$2];
+    return found.firstOrNull?.$2;
+  }
+
+  static final _virtual = RegExp('virtual|vmware|vethernet|hyper-v|docker|wsl|vpn|tun|tap|rmnet|ccmni');
+  static final _private = RegExp(r'^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)');
+
+  /// Opens and closes a connection to a public address just to see which of
+  /// this device's own addresses the system picks for it.
+  static Future<String?> _routeAddress() async {
+    try {
+      final s = await Socket.connect('1.1.1.1', 443, timeout: const Duration(milliseconds: 1500));
+      final ip = s.address.address;
+      s.destroy();
+      return ip;
+    } catch (_) {
+      return null; // no internet; the names decide
+    }
   }
 }

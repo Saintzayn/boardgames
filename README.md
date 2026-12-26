@@ -1,6 +1,6 @@
 # Boardgames
 
-Arkadaşlarla telefonda ve bilgisayarda oynanan masa oyunları: satranç, Türk daması ve Koloni (2-4 kişilik, altıgen adada yerleşme ve takas oyunu).
+Arkadaşlarla telefonda ve bilgisayarda oynanan masa oyunları: satranç, dama ve Koloni (2-4 kişilik, altıgen adada yerleşme ve takas oyunu).
 
 ## Kurulum
 
@@ -14,7 +14,13 @@ Arkadaşlara vermek için: `flutter build apk --release` (çıktı: `build/app/o
 
 - **Bu cihazda:** tek cihaz elden ele geçer.
 - **Aynı Wi-Fi:** biri oda kurar, diğerleri ekrandaki 7 haneli kodu girer. Oda, kuran kişinin cihazında çalışır; uygulama açık kalmalı. Windows güvenlik duvarı sorarsa izin ver.
-- **Farklı ağlar:** `dart run bin/server.dart 8080` komutunu herkese açık bir sunucuda çalıştır, adresini uygulamadaki Ayarlar'a yaz.
+- **İnternet:** odalar internetteki bir sunucuda durur (aşağıya bak).
+
+## İnternet sunucusu
+
+Sunucu bu depodaki `Dockerfile` ile çalışır. Render'da ücretsiz kurmak için: render.com > New > Web Service > bu depoyu seç > Instance Type: Free > Deploy. Verilen adresi `lib/ui/app_state.dart` içindeki `kDefaultServer` değerine yaz. Ücretsiz sunucu 15 dakika boş kalınca uyur; ilk bağlantı bir dakika sürebilir.
+
+Bilgisayarda denemek için: `dart run bin/server.dart 8080`
 
 ## Yapı
 

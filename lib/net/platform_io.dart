@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../engine/game.dart';
 import 'lan_code.dart';
 import 'server.dart';
 
@@ -32,12 +33,15 @@ class Link {
 
 GameServer? _server;
 
-/// Starts hosting on this device; returns the codes friends can use, best first.
-Future<List<String>> startHosting() async {
+/// Starts hosting on this device and returns the code friends type in.
+Future<String> startHosting() async {
   await stopHosting();
-  final ips = await GameServer.addresses();
+  final ip = await GameServer.lanAddress();
+  if (ip == null) {
+    throw const GameError('Bir Wi-Fi ağına bağlı değilsin.', 'You are not connected to a Wi-Fi network.');
+  }
   final server = _server = await GameServer.start(fixedCode: 'LAN');
-  return [for (final ip in ips) encodeLan(ip, server.port)];
+  return encodeLan(ip, server.port);
 }
 
 String get hostUrl => 'ws://127.0.0.1:${_server!.port}';

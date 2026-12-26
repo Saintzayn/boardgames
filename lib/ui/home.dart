@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../engine/game.dart';
+import '../net/lan_code.dart';
 import '../net/session.dart';
 import 'app_state.dart';
 import 'art.dart';
+import 'rules.dart';
 import 'match.dart';
 import 'theme.dart';
 
@@ -178,6 +180,7 @@ class _PlayPanelState extends State<_PlayPanel> {
   ];
   bool _local = false;
   bool _busy = false;
+  bool _waking = false;
   String? _error;
 
   @override
@@ -198,6 +201,7 @@ class _PlayPanelState extends State<_PlayPanel> {
     app.update(name: name);
     setState(() {
       _busy = true;
+      _waking = internet;
       _error = null;
     });
     try {
@@ -208,12 +212,11 @@ class _PlayPanelState extends State<_PlayPanel> {
             : OnlineSession.host(name, app.token, widget.id),
       );
     } on GameError catch (e) {
-      if (mounted)
-        setState(() => _error = internet ? tx(e.tr, e.en) : tx('Oda açılamadı.', 'Could not open a room.'));
+      if (mounted) setState(() => _error = tx(e.tr, e.en));
     } catch (_) {
       if (mounted) setState(() => _error = tx('Oda açılamadı.', 'Could not open a room.'));
     }
-    if (mounted) setState(() => _busy = false);
+    if (mounted) setState(() => _busy = _waking = false);
   }
 
   void _playHere() {
@@ -278,6 +281,7 @@ class _PlayPanelState extends State<_PlayPanel> {
           _NameField(_name),
           const SizedBox(height: 12),
         ],
+        if (_waking) ...[const _WakingText(), const SizedBox(height: 12)],
         if (_error != null) ...[_ErrorText(_error!), const SizedBox(height: 12)],
         if (OnlineSession.canHost)
           FilledButton.icon(
@@ -299,9 +303,27 @@ class _PlayPanelState extends State<_PlayPanel> {
           icon: const Icon(Icons.people),
           label: Text(tx('Bu cihazda birlikte oyna', 'Play together on this device')),
         ),
+        const SizedBox(height: 6),
+        TextButton.icon(
+          onPressed: () => showLessons(context, widget.id),
+          icon: const Icon(Icons.school),
+          label: Text(tx('Nasıl oynanır?', 'How to play')),
+        ),
       ],
     );
   }
+}
+
+class _WakingText extends StatelessWidget {
+  const _WakingText();
+  @override
+  Widget build(BuildContext context) => Text(
+    tx(
+      'Bağlanıyor… Sunucu uykudaysa bir dakika sürebilir.',
+      'Connecting… This can take a minute if the server was asleep.',
+    ),
+    style: const TextStyle(color: kMuted, fontWeight: FontWeight.w600),
+  );
 }
 
 class _ErrorText extends StatelessWidget {
@@ -370,6 +392,7 @@ class _JoinPanelState extends State<_JoinPanel> {
       ),
       const SizedBox(height: 14),
       if (_error != null) ...[_ErrorText(_error!), const SizedBox(height: 12)],
+      if (_busy && cleanCode(_code.text).length == 4) ...[const _WakingText(), const SizedBox(height: 12)],
       FilledButton(
         onPressed: _busy ? null : _join,
         child: Text(_busy ? tx('Bağlanıyor…', 'Connecting…') : tx('Katıl', 'Join')),

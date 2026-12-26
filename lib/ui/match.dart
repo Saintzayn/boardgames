@@ -39,7 +39,7 @@ class _MatchScreenState extends State<MatchScreen> {
   Future<void> _leave() async {
     final nav = Navigator.of(context);
     final o = s;
-    final hosting = o is OnlineSession && o.isHost && o.codes.isNotEmpty;
+    final hosting = o is OnlineSession && o.isHost && o.lanCode != null;
     final running = o is! OnlineSession || o.playing;
     if (!running && !hosting) return nav.pop();
     final yes = await showDialog<bool>(
@@ -64,25 +64,6 @@ class _MatchScreenState extends State<MatchScreen> {
     );
     if (yes == true) nav.pop();
   }
-
-  void _rules() => showPanel<void>(
-    context,
-    (_) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(gameName(s.gameId), style: kDisplay.copyWith(fontSize: 26)),
-        for (final (h, t) in rulesFor(s.gameId)) ...[
-          const SizedBox(height: 14),
-          Text(
-            h,
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kSun),
-          ),
-          const SizedBox(height: 3),
-          Text(t, style: const TextStyle(fontSize: 15, height: 1.45)),
-        ],
-      ],
-    ),
-  );
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -121,20 +102,25 @@ class _MatchScreenState extends State<MatchScreen> {
                           style: const TextStyle(color: kMuted, fontWeight: FontWeight.w600),
                         ),
                       IconButton(
-                        tooltip: tx('Kurallar', 'Rules'),
-                        onPressed: _rules,
+                        tooltip: tx('Nasıl oynanır?', 'How to play'),
+                        onPressed: () => showLessons(context, s.gameId),
                         icon: const Icon(Icons.help_outline),
                       ),
                     ],
                   ),
                 ),
-                if (o is OnlineSession && o.state == LinkState.lost)
+                if (o is OnlineSession && (o.state == LinkState.lost || o.state == LinkState.gone))
                   Container(
                     width: double.infinity,
                     color: kCoral,
                     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 16),
                     child: Text(
-                      tx('Bağlantı koptu, yeniden bağlanıyor…', 'Connection lost, reconnecting…'),
+                      o.state == LinkState.gone
+                          ? tx(
+                              'Oda kapandı. Çıkıp yeni bir oda açın.',
+                              'The room has closed. Leave and open a new one.',
+                            )
+                          : tx('Bağlantı koptu, yeniden bağlanıyor…', 'Connection lost, reconnecting…'),
                       textAlign: TextAlign.center,
                       style: const TextStyle(color: kInk, fontWeight: FontWeight.w800),
                     ),
@@ -225,7 +211,6 @@ class _Lobby extends StatelessWidget {
     final info = gameCatalog[s.gameId]!;
     final members = s.members;
     final enough = members.length >= info.minPlayers;
-    final alternatives = s.codes.skip(1).toList();
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 560),
@@ -256,12 +241,6 @@ class _Lobby extends StatelessWidget {
                 ),
               ],
             ),
-            if (alternatives.isNotEmpty)
-              Text(
-                tx('Bağlanamıyorlarsa şunu denesinler: ', "If it doesn't connect, try: ") +
-                    alternatives.map(prettyCode).join(', '),
-                style: const TextStyle(color: kMuted),
-              ),
             const SizedBox(height: 22),
             if (s.isHost) ...[
               Row(

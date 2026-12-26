@@ -407,21 +407,20 @@ void drawLid(Canvas c, Size s, String game) {
     case 'checkers':
       c.drawRect(Offset.zero & s, _fill(const Color(0xFFC0553A)));
       final q = max(s.height / 3, 56.0);
-      final line = _stroke(const Color(0xFFA84630), 3);
-      for (var x = s.width; x > 0; x -= q) {
-        c.drawLine(Offset(x, 0), Offset(x, s.height), line);
-      }
-      for (var y = 0.0; y <= s.height; y += q) {
-        c.drawLine(Offset(0, y), Offset(s.width, y), line);
+      for (var y = 0; y * q < s.height; y++) {
+        for (var x = 0; x * q < s.width + q; x++) {
+          if ((x + y).isOdd) {
+            c.drawRect(Rect.fromLTWH(s.width - (x + 1) * q, y * q, q, q), _fill(const Color(0xFFE9C9A0)));
+          }
+        }
       }
       final r = q * .4;
       for (final (x, y, w, k) in const [
         (0, 0, false, false),
-        (1, 0, false, false),
-        (0, 1, true, true),
-        (2, 1, false, false),
-        (1, 2, true, false),
+        (2, 0, false, false),
+        (1, 1, true, true),
         (0, 2, true, false),
+        (2, 2, true, false),
       ]) {
         drawStone(c, Offset(s.width - (x + .5) * q, (y + .5) * q), r, w, k);
       }

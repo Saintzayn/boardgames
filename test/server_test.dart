@@ -4,7 +4,6 @@ import 'dart:io';
 
 import 'package:boardgames/engine/game.dart';
 import 'package:boardgames/net/lan_code.dart';
-import 'package:boardgames/net/platform_io.dart';
 import 'package:boardgames/net/server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -94,14 +93,35 @@ void main() {
     await server.stop();
   });
 
-  test('the app can host on this device', () async {
-    await startHosting();
-    final port = int.parse(hostUrl.split(':').last);
-    final host = await Client.open(port), guest = await Client.open(port);
+  test('a hosted room has one code and needs no room name', () async {
+    final server = await GameServer.start(port: 0, fixedCode: 'LAN');
+    final host = await Client.open(server.port), guest = await Client.open(server.port);
     host.send(hello('create', 'Ev', game: 'checkers'));
     expect((await host.type('room'))['game'], 'checkers');
     guest.send(hello('join', 'Misafir'));
     expect(((await guest.type('room'))['members'] as List).length, 2);
-    await stopHosting();
+    await server.stop();
+  });
+
+  test('the Wi-Fi address wins over virtual adapters', () {
+    const pc = [
+      ('Ethernet 3', '192.168.56.1'),
+      ('VirtualBox Host-Only Network', '192.168.99.1'),
+      ('vEthernet (WSL)', '172.20.16.1'),
+      ('Ethernet 2', '10.0.3.1'),
+      ('Wi-Fi', '192.168.1.34'),
+    ];
+    expect(GameServer.pickAddress(pc, null), '192.168.1.34');
+    expect(GameServer.pickAddress(pc, '192.168.1.34'), '192.168.1.34');
+    expect(GameServer.pickAddress(pc, '10.0.3.1'), '10.0.3.1');
+    expect(GameServer.pickAddress(const [('rmnet0', '10.44.1.2')], '10.44.1.2'), null);
+  });
+
+  test('coming back to a room the server forgot is reported as gone', () async {
+    final server = await GameServer.start(port: 0);
+    final c = await Client.open(server.port);
+    c.send(hello('join', 'Mert', code: 'ABCD'));
+    expect((await c.type('error'))['gone'], true);
+    await server.stop();
   });
 }

@@ -85,22 +85,23 @@ class LocalSession extends GameSession {
   void backToLobby() {}
 }
 
-enum LinkState { connecting, open, lost, closed }
+enum LinkState { connecting, open, lost, gone, closed }
 
 class OnlineSession extends GameSession {
-  OnlineSession._(this._url, this._hello, this.codes, this._hosting);
+  OnlineSession._(this._url, this._hello, this.lanCode, this._hosting);
 
   final String _url;
   final Json _hello;
 
-  /// Codes for this device's Wi-Fi room; empty in a server room.
-  final List<String> codes;
+  /// The code of a Wi-Fi room; null in a room on the online server.
+  final String? lanCode;
   final bool _hosting;
   platform.Link? _link;
   LinkState state = LinkState.connecting;
   Json? room;
   Json? _view;
   Completer<void>? _entered;
+  Timer? _keepAlive;
 
   /// Lets the app keep one identity per device.
   static String newToken() {
@@ -111,11 +112,11 @@ class OnlineSession extends GameSession {
   static bool get canHost => platform.canHost;
 
   static Future<OnlineSession> host(String name, String token, String game) async {
-    final codes = await platform.startHosting();
+    final code = await platform.startHosting();
     final s = OnlineSession._(
       platform.hostUrl,
       {'t': 'create', 'name': name, 'token': token, 'game': game},
-      codes,
+      code,
       true,
     );
     return s._enter();
@@ -125,7 +126,7 @@ class OnlineSession extends GameSession {
       OnlineSession._(
         server,
         {'t': 'create', 'name': name, 'token': token, 'game': game},
-        const [],
+        null,
         false,
       )._enter();
 
@@ -140,7 +141,7 @@ class OnlineSession extends GameSession {
     return OnlineSession._(
       lan == null ? server : 'ws://${lan.$1}:${lan.$2}',
       {'t': 'join', 'code': c, 'name': name, 'token': token},
-      lan == null ? const [] : [c],
+      lan == null ? null : c,
       false,
     )._enter();
   }
@@ -148,19 +149,38 @@ class OnlineSession extends GameSession {
   Future<OnlineSession> _enter() async {
     _entered = Completer<void>();
     try {
-      await _connect();
+      await (lanCode == null ? _wakeAndConnect() : _connect());
       await _entered!.future.timeout(const Duration(seconds: 6));
     } on GameError {
       close();
       rethrow;
     } catch (_) {
       close();
-      throw const GameError(
-        'Bağlanılamadı. Kodu ve aynı Wi-Fi ağında olduğunuzu kontrol edin.',
-        'Could not connect. Check the code and that you are on the same Wi-Fi.',
-      );
+      throw lanCode == null
+          ? const GameError(
+              'İnternet sunucusuna ulaşılamadı. Biraz sonra tekrar dene.',
+              'Could not reach the online server. Try again in a moment.',
+            )
+          : const GameError(
+              'Bağlanılamadı. Kodu ve aynı Wi-Fi ağında olduğunuzu kontrol edin.',
+              'Could not connect. Check the code and that you are on the same Wi-Fi.',
+            );
     }
     return this;
+  }
+
+  /// A free online server sleeps when nobody plays and needs about a minute
+  /// to wake up, so keep trying for a while.
+  Future<void> _wakeAndConnect() async {
+    final deadline = DateTime.now().add(const Duration(seconds: 100));
+    while (true) {
+      try {
+        return await _connect();
+      } catch (_) {
+        if (DateTime.now().isAfter(deadline)) rethrow;
+        await Future<void>.delayed(const Duration(seconds: 2));
+      }
+    }
   }
 
   Future<void> _connect() async {
@@ -171,6 +191,10 @@ class OnlineSession extends GameSession {
     }
     state = LinkState.open;
     _raw(_hello);
+    // Long thinking must not look like an empty room to the server's host.
+    _keepAlive ??= lanCode == null
+        ? Timer.periodic(const Duration(minutes: 2), (_) => _raw({'t': 'ping'}))
+        : null;
   }
 
   void _onText(String text) {
@@ -190,6 +214,8 @@ class OnlineSession extends GameSession {
         final e = GameError(msg['tr'] as String, msg['en'] as String);
         if (_entered?.isCompleted == false) {
           _entered!.completeError(e);
+        } else if (msg['gone'] == true) {
+          state = LinkState.gone; // the server restarted and forgot the room
         } else {
           onError?.call(e);
         }
@@ -199,7 +225,7 @@ class OnlineSession extends GameSession {
 
   Future<void> _onClosed() async {
     _link = null;
-    if (state == LinkState.closed || _entered?.isCompleted != true) return;
+    if (state == LinkState.closed || state == LinkState.gone || _entered?.isCompleted != true) return;
     state = LinkState.lost;
     notifyListeners();
     while (state == LinkState.lost) {
@@ -222,7 +248,7 @@ class OnlineSession extends GameSession {
     }
   }
 
-  String get code => codes.firstOrNull ?? room!['code'] as String;
+  String get code => lanCode ?? room!['code'] as String;
   bool get playing => room?['playing'] == true && _view != null;
   List<Json> get members => [for (final m in room!['members'] as List) m as Json];
 
@@ -257,6 +283,7 @@ class OnlineSession extends GameSession {
   void close() {
     if (state == LinkState.closed) return;
     state = LinkState.closed;
+    _keepAlive?.cancel();
     _raw({'t': 'leave'});
     _link?.close();
     if (_hosting) unawaited(platform.stopHosting());

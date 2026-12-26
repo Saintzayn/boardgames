@@ -11,7 +11,7 @@ import 'art.dart';
 import 'match.dart';
 import 'theme.dart';
 
-/// Chess and Turkish draughts share this screen: an 8x8 board, two players.
+/// Chess and checkers share this screen: an 8x8 board, two players.
 class DuelView extends StatefulWidget {
   const DuelView(this.session, {super.key});
   final GameSession session;
@@ -327,7 +327,7 @@ class _DuelViewState extends State<DuelView> with SingleTickerProviderStateMixin
               borderRadius: BorderRadius.circular(8),
               child: CustomPaint(
                 size: Size.square(size),
-                painter: _BoardPainter(
+                painter: BoardPainter(
                   chess: chess,
                   board: _board,
                   last: _last,
@@ -435,8 +435,9 @@ class _MoveList extends StatelessWidget {
   );
 }
 
-class _BoardPainter extends CustomPainter {
-  _BoardPainter({
+/// Draws an 8x8 board; also used by the rules lessons.
+class BoardPainter extends CustomPainter {
+  BoardPainter({
     required this.chess,
     required this.board,
     required this.last,
@@ -464,21 +465,11 @@ class _BoardPainter extends CustomPainter {
     int at(int i) => flip ? 63 - i : i;
     Offset mid(int sq) => Offset((at(sq) % 8 + .5) * q, (at(sq) ~/ 8 + .5) * q);
     Rect cell(int sq) => Rect.fromCenter(center: mid(sq), width: q, height: q);
-    final light = Paint()..color = chess ? const Color(0xFFEDE6D0) : const Color(0xFFD9A066);
-    final dark = Paint()..color = chess ? const Color(0xFF5E8A7B) : const Color(0xFFD9A066);
+    final light = Paint()..color = chess ? const Color(0xFFEDE6D0) : const Color(0xFFF0DDB8);
+    final dark = Paint()..color = chess ? const Color(0xFF5E8A7B) : const Color(0xFFB0573A);
     c.drawRect(Offset.zero & size, light);
-    if (chess) {
-      for (var i = 0; i < 64; i++) {
-        if ((i ~/ 8 + i % 8).isOdd) c.drawRect(cell(i), dark);
-      }
-    } else {
-      final line = Paint()
-        ..color = const Color(0xFF8A5A2E)
-        ..strokeWidth = max(1.5, q * .03);
-      for (var i = 0; i <= 8; i++) {
-        c.drawLine(Offset(i * q, 0), Offset(i * q, size.height), line);
-        c.drawLine(Offset(0, i * q), Offset(size.width, i * q), line);
-      }
+    for (var i = 0; i < 64; i++) {
+      if ((i ~/ 8 + i % 8).isOdd) c.drawRect(cell(i), dark);
     }
     final glow = Paint()..color = kSun.withValues(alpha: .45);
     if (last != null) {
@@ -531,11 +522,11 @@ class _BoardPainter extends CustomPainter {
       if (board[t] != 0) {
         c.drawCircle(mid(t), q * .44, ring..color = kInk.withValues(alpha: .55));
       } else {
-        c.drawCircle(mid(t), q * .15, Paint()..color = kInk.withValues(alpha: .5));
+        c.drawCircle(mid(t), q * .17, Paint()..color = kInk.withValues(alpha: .6));
       }
     }
   }
 
   @override
-  bool shouldRepaint(_BoardPainter old) => true;
+  bool shouldRepaint(BoardPainter old) => true;
 }

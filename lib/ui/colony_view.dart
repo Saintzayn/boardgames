@@ -25,7 +25,7 @@ String cardName(int c) => switch (c) {
   _ => tx('Tekel', 'Monopoly'),
 };
 
-String _cardText(int c) => switch (c) {
+String cardText(int c) => switch (c) {
   kKnight => tx('Haydudu taşı ve bir kart çal.', 'Move the robber and steal a card.'),
   kPoint => tx('1 puan. Kendiliğinden sayılır.', '1 point. Counts by itself.'),
   kRoads => tx('Bedava 2 yol yap.', 'Build 2 roads for free.'),
@@ -777,7 +777,7 @@ class _ColonyViewState extends State<ColonyView> {
                           '${cardName(k)}${cards[k] > 1 ? ' ×${cards[k]}' : ''}',
                           style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
                         ),
-                        Text(_cardText(k), style: const TextStyle(color: kMuted)),
+                        Text(cardText(k), style: const TextStyle(color: kMuted)),
                       ],
                     ),
                   ),

@@ -12,7 +12,7 @@ void main() {
     app.turkish = false;
     await tester.pumpWidget(const BoardgamesApp());
     expect(find.text('Chess'), findsOneWidget);
-    expect(find.text('Turkish Draughts'), findsOneWidget);
+    expect(find.text('Checkers'), findsOneWidget);
     expect(find.text('Colony'), findsOneWidget);
 
     await tester.tap(find.text('TR'));

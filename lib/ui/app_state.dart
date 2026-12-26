@@ -3,6 +3,11 @@ import 'package:flutter/foundation.dart';
 import '../net/platform_io.dart' if (dart.library.js_interop) '../net/platform_web.dart' as platform;
 import '../net/session.dart';
 
+/// The online server every copy of the app uses, e.g.
+/// 'boardgames.onrender.com'. Empty hides internet rooms; the address in
+/// Settings, when there is one, comes first.
+const String kDefaultServer = '';
+
 /// Settings remembered on this device.
 class AppState extends ChangeNotifier {
   AppState() {
@@ -28,7 +33,7 @@ class AppState extends ChangeNotifier {
 
   /// The online server as a WebSocket address, or '' when none is set.
   String get serverUrl {
-    final s = server.trim().replaceFirst(RegExp('^http'), 'ws');
+    final s = (server.trim().isEmpty ? kDefaultServer : server.trim()).replaceFirst(RegExp('^http'), 'ws');
     if (s.isEmpty || s.startsWith('ws')) return s;
     return RegExp(r'^[\d.]+(:\d+)?$|^localhost').hasMatch(s) ? 'ws://$s' : 'wss://$s';
   }
@@ -41,6 +46,6 @@ String tx(String tr, String en) => app.turkish ? tr : en;
 
 String gameName(String id) => switch (id) {
   'chess' => tx('Satranç', 'Chess'),
-  'checkers' => tx('Türk Daması', 'Turkish Draughts'),
+  'checkers' => tx('Dama', 'Checkers'),
   _ => tx('Koloni', 'Colony'),
 };

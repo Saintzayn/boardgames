@@ -44,7 +44,7 @@ class Link {
   void close() => _ws.close();
 }
 
-Future<List<String>> startHosting() async => throw UnsupportedError('hosting');
+Future<String> startHosting() async => throw UnsupportedError('hosting');
 String get hostUrl => '';
 Future<void> stopHosting() async {}
 
