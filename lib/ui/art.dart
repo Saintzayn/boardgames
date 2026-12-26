@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../engine/catan.dart';
 import '../engine/land.dart';
 import 'app_state.dart';
-import 'land_view.dart' show LandPainter, kGroupColors, squareTitle;
+import 'land_view.dart' show LandPainter, isPower, kGroupColors, squareTitle;
 import 'theme.dart';
 
 /// Everything here is drawn by code: there are no image assets.
@@ -496,54 +496,59 @@ void drawBuilding(Canvas c, Offset o, double s, {bool hotel = false}) {
   c.drawPath(p, _fill(hotel ? kSun : const Color(0xFFFFFFFF)));
 }
 
-void drawLandBoard(Canvas c, double size, LandGame g, List<int> shown, int? open) {
-  final u = LandPainter.unit(size);
-  final rr = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size, size), Radius.circular(u * .22));
+void drawLandBoard(Canvas c, Size size, LandGame g, List<int> shown, int? open) {
+  final unit = LandPainter.unit(size);
+  final u = min(unit.width, unit.height);
+  final rr = RRect.fromRectAndRadius(Offset.zero & size, Radius.circular(u * .25));
   c.save();
   c.clipRRect(rr);
-  c.drawRect(Offset.zero & Size.square(size), _fill(const Color(0xFFDDEBDD)));
-  final names = u >= 46;
+  c.drawRect(Offset.zero & size, _fill(const Color(0xFFDDEBDD)));
+  final names = unit.width >= 40;
   final line = _stroke(const Color(0xFF2F4A50), max(1, u * .025));
   for (var i = 0; i < kBoardSize; i++) {
     final q = kSquares[i];
     final r = LandPainter.cell(i, size);
-    final corner = i % 8 == 0;
+    final corner = i % 10 == 0;
+    final side = i ~/ 10;
     c.drawRect(r, _fill(corner ? const Color(0xFFCFE0D3) : kPaper));
-    // Draw every square as if it were on the bottom side, then turn it.
+    // [w] runs along the edge of the board, [h] towards its middle.
+    final flat = side.isEven;
+    final w = flat ? r.width : r.height, h = flat ? r.height : r.width;
+    final street = q.kind == SquareKind.street;
+    final o = g.owner[i];
     c.save();
     c.translate(r.center.dx, r.center.dy);
-    c.rotate((i ~/ 8) * pi / 2);
-    final w = corner ? u * 1.5 : u, h = u * 1.5;
-    final o = g.owner[i];
-    final pledged = g.pledged.contains(i);
-    if (q.kind == SquareKind.street) {
+    c.rotate(side * pi / 2);
+    if (street) {
       c.drawRect(Rect.fromLTWH(-w / 2, -h / 2, w, h * .24), _fill(kGroupColors[q.group]));
       final l = g.level[i] ?? 0;
+      final b = min(w * .21, h * .17);
       if (l == 5) {
-        drawBuilding(c, Offset(0, -h * .38), u * .24, hotel: true);
+        drawBuilding(c, Offset(0, -h * .38), b * 1.2, hotel: true);
       } else {
         for (var k = 0; k < l; k++) {
-          drawBuilding(c, Offset((k - (l - 1) / 2) * u * .23, -h * .38), u * .2);
+          drawBuilding(c, Offset((k - (l - 1) / 2) * w * .235, -h * .38), b);
         }
       }
     }
     if (o != null) {
-      c.drawRect(Rect.fromLTWH(-w / 2, h * .37, w, h * .13), _fill(kSeatColors[o]));
-      if (o == 2) c.drawLine(Offset(-w / 2, h * .37), Offset(w / 2, h * .37), line);
+      c.drawRect(Rect.fromLTWH(-w / 2, h * .38, w, h * .12), _fill(kSeatColors[o]));
+      if (o == 2) c.drawLine(Offset(-w / 2, h * .38), Offset(w / 2, h * .38), line);
     }
-    // Pictures and words stay upright.
-    c.rotate(-(i ~/ 8) * pi / 2);
-    final side = i ~/ 8;
-    Offset turn(double along) => switch (side) {
-          0 => Offset(0, along),
-          1 => Offset(-along, 0),
-          2 => Offset(0, -along),
-          _ => Offset(along, 0),
-        };
+    c.restore();
+    // Pictures and words stay upright, in the space the bands leave free.
+    final top = street ? h * .24 : 0.0, bottom = q.ownable ? h * .12 : 0.0;
+    final area = switch (side) {
+      0 => Rect.fromLTRB(r.left, r.top + top, r.right, r.bottom - bottom),
+      1 => Rect.fromLTRB(r.left + bottom, r.top, r.right - top, r.bottom),
+      2 => Rect.fromLTRB(r.left, r.top + bottom, r.right, r.bottom - top),
+      _ => Rect.fromLTRB(r.left + top, r.top, r.right - bottom, r.bottom),
+    };
+    final mid = area.center;
     final icon = switch (q.kind) {
       SquareKind.start => Icons.flag,
       SquareKind.station => Icons.train,
-      SquareKind.utility => i == 10 ? Icons.bolt : Icons.water_drop,
+      SquareKind.utility => isPower(i) ? Icons.bolt : Icons.water_drop,
       SquareKind.chance => Icons.question_mark,
       SquareKind.tax => Icons.receipt_long,
       SquareKind.jail => Icons.lock,
@@ -551,46 +556,51 @@ void drawLandBoard(Canvas c, double size, LandGame g, List<int> shown, int? open
       SquareKind.toJail => Icons.local_police,
       SquareKind.street => null,
     };
-    final flat = side.isEven;
-    if (names) {
-      final box = flat || corner ? w - u * .1 : h * (q.kind == SquareKind.street ? .6 : .8);
-      final at = turn(q.kind == SquareKind.street ? h * .06 : 0);
-      if (icon != null)
-        drawIcon(c, icon, at - Offset(0, u * (corner ? .22 : .2)), u * (corner ? .55 : .38), kInk);
-      _wrapped(c, squareTitle(i), at + Offset(0, icon == null ? 0 : u * (corner ? .3 : .22)),
-          u * (corner ? .2 : .165), box);
-    } else if (icon != null) {
-      drawIcon(c, icon, Offset.zero, u * (corner ? .8 : .62), kInk);
+    final tall = area.height >= 52;
+    if (icon != null) {
+      final words = names && tall;
+      drawIcon(c, icon, mid - Offset(0, words ? area.height * .16 : 0),
+          min(area.shortestSide * (words ? .42 : .66), 44), kInk);
+      if (words) {
+        _wrapped(c, squareTitle(i), mid + Offset(0, area.height * .26),
+            min(area.width * (corner ? .13 : .165), 15), area.width * .94, area.height * .4);
+      }
+    } else if (names) {
+      _wrapped(c, squareTitle(i), mid - Offset(0, tall ? area.height * .12 : 0), min(area.width * .24, 16),
+          area.width * .92, area.height * .8);
+      if (tall) {
+        drawText(c, '${q.price}', mid + Offset(0, area.height * .24), min(area.width * .18, 13),
+            const Color(0xFF4A6166),
+            weight: FontWeight.w600);
+      }
     } else {
-      drawText(c, '${q.price}', turn(h * .06), u * .33, kInk);
+      // Too small for whole names: the first three letters.
+      final short = squareTitle(i).substring(0, 3);
+      drawText(c, app.turkish ? short.replaceAll('i', 'İ').toUpperCase() : short.toUpperCase(), mid, u * .34,
+          kInk);
     }
-    if (pledged) {
-      c.drawRect(
-        Rect.fromCenter(center: Offset.zero, width: r.width, height: r.height),
-        _fill(const Color(0xB3FFFFFF)),
-      );
-      drawIcon(c, Icons.block, Offset.zero, u * .6, const Color(0xFFC42B1F));
+    if (g.pledged.contains(i)) {
+      c.drawRect(r, _fill(const Color(0xB3FFFFFF)));
+      drawIcon(c, Icons.block, r.center, u * .7, const Color(0xFFC42B1F));
     }
-    c.restore();
     c.drawRect(r, line);
   }
-  if (open != null) c.drawRect(LandPainter.cell(open, size).deflate(u * .03), _stroke(kSun, u * .1));
+  if (open != null) c.drawRect(LandPainter.cell(open, size).deflate(u * .04), _stroke(kSun, u * .11));
   c.restore();
   c.drawRRect(rr, _stroke(const Color(0xFF2F4A50), max(1.5, u * .05)));
   for (var i = 0; i < kBoardSize; i++) {
     final here = [
       for (var p = 0; p < shown.length; p++)
-        if (!g.out[p] && shown[p] == i) p,
+        if (!g.out[p] && g.piece[p] >= 0 && shown[p] == i) p,
     ];
     if (here.isEmpty) continue;
     final r = LandPainter.cell(i, size);
-    final d = here.length > 1 ? u * .24 : 0.0;
+    final many = here.length > 1;
     for (final (k, p) in here.indexed) {
-      final o = r.center +
-          (here.length == 1
-              ? Offset.zero
-              : Offset(cos(k * 2 * pi / here.length), sin(k * 2 * pi / here.length)) * d);
-      drawToken(c, o, u * (here.length > 2 ? .22 : .28), kSeatColors[p], g.turn == p && !g.over);
+      final turn = k * 2 * pi / here.length;
+      final o =
+          r.center + (many ? Offset(cos(turn) * r.width * .24, sin(turn) * r.height * .24) : Offset.zero);
+      drawToken(c, o, max(u * (many ? .32 : .42), 9), kSeatColors[p], g.piece[p], g.turn == p && !g.over);
     }
   }
 }
@@ -620,28 +630,229 @@ void drawStreetCard(Canvas c, Rect r, int sq, int? owner, int level) {
   drawText(c, '₺${q.price}', Offset(r.center.dx, r.bottom - r.height * .22), r.width * .16, kInk);
 }
 
-void drawToken(Canvas c, Offset o, double r, Color col, bool active) {
-  c.drawCircle(o + Offset(0, r * .2), r * 1.1, _fill(const Color(0x55000000)));
-  c.drawCircle(o, r * 1.18, _fill(active ? kSun : const Color(0xFFFFFFFF)));
-  c.drawCircle(o, r, _fill(kInk));
-  c.drawCircle(o, r * .88, _fill(col));
-  c.drawCircle(o - Offset(r * .25, r * .3), r * .22, _fill(const Color(0x88FFFFFF)));
+/// A piece standing on a disc in its player's colour.
+void drawToken(Canvas c, Offset o, double r, Color col, int piece, bool active) {
+  c.drawCircle(o + Offset(0, r * .18), r * 1.12, _fill(const Color(0x55000000)));
+  c.drawCircle(o, r * 1.16, _fill(active ? kSun : const Color(0xFFFFFFFF)));
+  c.drawCircle(o, r, _fill(col));
+  c.drawCircle(o, r, _stroke(kInk, r * .08));
+  drawPiece(c, piece, o - Offset(0, r * .12), r * 1.75);
 }
 
-void _wrapped(Canvas c, String s, Offset o, double size, double width) {
-  final t = TextPainter(
-    text: TextSpan(
-      text: s,
-      style: TextStyle(
-          fontFamily: 'Figtree', fontWeight: FontWeight.w600, fontSize: size, color: kInk, height: 1.08),
-    ),
-    textAlign: TextAlign.center,
-    textDirection: TextDirection.ltr,
-    maxLines: 3,
-  )..layout(maxWidth: width);
+/// The pieces of the property game, about [s] tall.
+void drawPiece(Canvas c, int piece, Offset o, double s) {
+  c.save();
+  c.translate(o.dx, o.dy);
+  c.scale(s / 100);
+  final edge = _stroke(kInk, 5);
+  void shape(Path p, Color col) {
+    c.drawPath(p, edge);
+    c.drawPath(p, _fill(col));
+  }
+
+  Path oval(double x, double y, double w, double h) =>
+      Path()..addOval(Rect.fromCenter(center: Offset(x, y), width: w, height: h));
+  switch (piece) {
+    case 0: // a glass of tea
+      shape(oval(0, 38, 76, 16), const Color(0xFFFFFFFF));
+      shape(oval(0, 36, 46, 7), const Color(0xFFD8433B));
+      Path glass(double top) => Path()
+        ..moveTo(-25, top)
+        ..cubicTo(-24, -12, -15, -8, -15, 4)
+        ..cubicTo(-15, 14, -23, 20, -19, 34)
+        ..lineTo(19, 34)
+        ..cubicTo(23, 20, 15, 14, 15, 4)
+        ..cubicTo(15, -8, 24, -12, 25, top)
+        ..close();
+      shape(glass(-44), const Color(0xFFF3FAFA));
+      c.save();
+      c.clipPath(glass(-44));
+      c.drawRect(const Rect.fromLTRB(-40, -30, 40, 40), _fill(const Color(0xFFB8401C)));
+      c.drawRect(const Rect.fromLTRB(-40, -30, 40, -25), _fill(const Color(0xFFE06A35)));
+      c.restore();
+      c.drawLine(const Offset(-11, -18), const Offset(-8, 0), _stroke(const Color(0x99FFFFFF), 5));
+    case 1: // simit
+      c.drawCircle(Offset.zero, 29, _stroke(kInk, 33));
+      c.drawCircle(Offset.zero, 29, _stroke(const Color(0xFFC9782E), 26));
+      c.drawCircle(Offset.zero, 29, _stroke(const Color(0xFFDE9545), 13));
+      for (var k = 0; k < 14; k++) {
+        final a = k * 2 * pi / 14, r = 23.0 + (k % 3) * 6;
+        c.drawCircle(Offset(cos(a) * r, sin(a) * r), 2.8, _fill(const Color(0xFFFFF0CC)));
+      }
+    case 2: // lucky eye
+      shape(oval(0, 0, 86, 86), const Color(0xFF1F4FB8));
+      c.drawCircle(Offset.zero, 29, _fill(const Color(0xFFFFFFFF)));
+      c.drawCircle(Offset.zero, 19, _fill(const Color(0xFF63C1EA)));
+      c.drawCircle(Offset.zero, 10, _fill(kInk));
+      c.drawCircle(const Offset(-24, -25), 5, _fill(const Color(0xAAFFFFFF)));
+    case 3: // seagull
+      final legs = _stroke(const Color(0xFFF08A24), 5);
+      c.drawLine(const Offset(-4, 24), const Offset(-4, 43), legs);
+      c.drawLine(const Offset(9, 24), const Offset(9, 43), legs);
+      shape(
+        Path()
+          ..moveTo(26, -10)
+          ..cubicTo(34, 16, 12, 32, -8, 30)
+          ..cubicTo(-24, 28, -34, 16, -47, 12)
+          ..cubicTo(-30, 2, -8, 4, 2, -14)
+          ..close(),
+        const Color(0xFFFFFFFF),
+      );
+      shape(oval(15, -20, 33, 31), const Color(0xFFFFFFFF));
+      shape(
+        Path()
+          ..moveTo(29, -24)
+          ..lineTo(48, -15)
+          ..lineTo(29, -12)
+          ..close(),
+        const Color(0xFFF6B93B),
+      );
+      c.drawPath(
+        Path()
+          ..moveTo(10, 4)
+          ..cubicTo(4, 22, -18, 20, -38, 11)
+          ..cubicTo(-20, 8, -8, 2, 10, 4)
+          ..close(),
+        _fill(const Color(0xFF8790A2)),
+      );
+      c.drawCircle(const Offset(19, -23), 3.6, _fill(kInk));
+    case 4: // tortoise
+      for (final x in const [-22.0, 16.0]) {
+        shape(oval(x, 27, 18, 20), const Color(0xFF94C254));
+      }
+      shape(oval(39, 8, 27, 24), const Color(0xFF94C254));
+      final shell = Path()
+        ..moveTo(-42, 21)
+        ..cubicTo(-42, -42, 32, -42, 32, 21)
+        ..close();
+      shape(shell, const Color(0xFF3C7D50));
+      c.save();
+      c.clipPath(shell);
+      final mark = _stroke(const Color(0xFF9CCB6B), 5);
+      c.drawPath(hexPath(const Offset(-5, -7), 15), mark);
+      for (final (a, b) in const [
+        (Offset(-5, -22), Offset(-5, -40)),
+        (Offset(8, 1), Offset(30, 14)),
+        (Offset(-18, 1), Offset(-42, 14)),
+        (Offset(-5, 8), Offset(-5, 24)),
+      ]) {
+        c.drawLine(a, b, mark);
+      }
+      c.restore();
+      c.drawCircle(const Offset(43, 5), 3.4, _fill(kInk));
+    case 5: // rocket
+      c.save();
+      c.rotate(.5);
+      shape(
+        Path()
+          ..moveTo(-9, 26)
+          ..lineTo(0, 50)
+          ..lineTo(9, 26)
+          ..close(),
+        const Color(0xFFF6B93B),
+      );
+      for (final x in const [-1.0, 1.0]) {
+        shape(
+          Path()
+            ..moveTo(15 * x, 4)
+            ..lineTo(31 * x, 30)
+            ..lineTo(11 * x, 26)
+            ..close(),
+          const Color(0xFFD8433B),
+        );
+      }
+      final body = Path()
+        ..moveTo(0, -50)
+        ..cubicTo(23, -28, 20, 6, 13, 28)
+        ..lineTo(-13, 28)
+        ..cubicTo(-20, 6, -23, -28, 0, -50)
+        ..close();
+      shape(body, const Color(0xFFFFFFFF));
+      c.save();
+      c.clipPath(body);
+      c.drawRect(const Rect.fromLTRB(-30, -52, 30, -27), _fill(const Color(0xFFD8433B)));
+      c.restore();
+      c.drawCircle(const Offset(0, -9), 9, _fill(kInk));
+      c.drawCircle(const Offset(0, -9), 6.5, _fill(const Color(0xFF63C1EA)));
+      c.restore();
+    case 6: // hot-air balloon
+      c.drawLine(const Offset(-15, 14), const Offset(-8, 34), _stroke(kInk, 3.5));
+      c.drawLine(const Offset(15, 14), const Offset(8, 34), _stroke(kInk, 3.5));
+      final bag = Path()
+        ..moveTo(-15, 20)
+        ..cubicTo(-56, -14, -32, -50, 0, -50)
+        ..cubicTo(32, -50, 56, -14, 15, 20)
+        ..close();
+      shape(bag, const Color(0xFFE05A9C));
+      c.save();
+      c.clipPath(bag);
+      c.drawOval(const Rect.fromLTRB(-24, -52, 24, 40), _fill(const Color(0xFFFFF3D6)));
+      c.drawOval(const Rect.fromLTRB(-9, -52, 9, 40), _fill(const Color(0xFFE05A9C)));
+      c.restore();
+      shape(
+        Path()
+          ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-11, 32, 11, 47), const Radius.circular(4))),
+        const Color(0xFFA8703A),
+      );
+    default: // tulip
+      c.drawLine(const Offset(0, 0), const Offset(0, 46), _stroke(kInk, 12));
+      c.drawLine(const Offset(0, 0), const Offset(0, 46), _stroke(const Color(0xFF3FA34D), 6.5));
+      for (final x in const [-1.0, 1.0]) {
+        shape(
+          Path()
+            ..moveTo(0, 42)
+            ..quadraticBezierTo(30 * x, 34, 30 * x, 6)
+            ..quadraticBezierTo(8 * x, 16, 0, 42)
+            ..close(),
+          const Color(0xFF3FA34D),
+        );
+      }
+      shape(
+        Path()
+          ..moveTo(0, 8)
+          ..cubicTo(-32, 8, -28, -24, -25, -45)
+          ..lineTo(-11, -30)
+          ..lineTo(0, -49)
+          ..lineTo(11, -30)
+          ..lineTo(25, -45)
+          ..cubicTo(28, -24, 32, 8, 0, 8)
+          ..close(),
+        const Color(0xFFD8433B),
+      );
+      c.drawPath(
+        Path()
+          ..moveTo(-11, -28)
+          ..quadraticBezierTo(-13, -8, 0, 2)
+          ..quadraticBezierTo(13, -8, 11, -28),
+        _stroke(const Color(0xFFF2857F), 4),
+      );
+  }
+  c.restore();
+}
+
+void _wrapped(Canvas c, String s, Offset o, double size, double width, [double height = double.infinity]) {
+  TextPainter lay(String text, double size) => TextPainter(
+        text: TextSpan(
+          text: text,
+          style: TextStyle(
+            fontFamily: 'Figtree',
+            fontWeight: FontWeight.w600,
+            fontSize: size,
+            color: kInk,
+            height: 1.08,
+          ),
+        ),
+        textAlign: TextAlign.center,
+        textDirection: TextDirection.ltr,
+      );
   // Long single words shrink instead of breaking.
-  final longest = t.minIntrinsicWidth;
-  if (longest > width && size > 6) return _wrapped(c, s, o, size * width / longest * .98, width);
+  final longest = s.split(' ').map((w) => (lay(w, size)..layout()).width).reduce(max);
+  var fit = longest > width ? size * width / longest * .96 : size;
+  var t = lay(s, fit)..layout(maxWidth: width);
+  while (t.height > height && fit > 5) {
+    fit *= .92;
+    t = lay(s, fit)..layout(maxWidth: width);
+  }
   t.paint(c, o - Offset(t.width / 2, t.height / 2));
 }
 
@@ -692,7 +903,7 @@ void drawLid(Canvas c, Size s, String game) {
       for (var k = -5; k < 3; k++) {
         final r = Rect.fromLTWH(k * w - w / 2, -w * .72, w, w * 1.44);
         c.drawRect(r, _fill(kPaper));
-        c.drawRect(Rect.fromLTWH(r.left, r.top, w, w * .36), _fill(kGroupColors[(k + 6) % 6]));
+        c.drawRect(Rect.fromLTWH(r.left, r.top, w, w * .36), _fill(kGroupColors[(k + 8) % 8]));
         c.drawRect(r, _stroke(kInk, w * .035));
         if (k == 0) drawBuilding(c, Offset(0, -w * .54), w * .24, hotel: true);
         if (k == -1) {
@@ -700,8 +911,8 @@ void drawLid(Canvas c, Size s, String game) {
           drawBuilding(c, Offset(-w * .84, -w * .54), w * .2);
         }
       }
-      drawToken(c, Offset(0, w * .18), w * .27, kSeatColors[0], true);
-      drawToken(c, Offset(-w * 1.02, w * .2), w * .27, kSeatColors[1], false);
+      drawToken(c, Offset(0, w * .18), w * .3, kSeatColors[0], 3, true);
+      drawToken(c, Offset(-w * 1.02, w * .2), w * .3, kSeatColors[1], 0, false);
       c.restore();
     case 'words':
       c.drawRect(Offset.zero & s, _fill(const Color(0xFF5B4B8A)));

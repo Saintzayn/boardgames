@@ -367,46 +367,70 @@ void main() {
   });
 
   group('property game', () {
-    LandGame start([int n = 3]) => LandGame(n, random: Random(1));
+    LandGame start([int n = 3]) {
+      final g = LandGame(n, random: Random(1));
+      for (var p = 0; p < n; p++) {
+        g.apply(p, {'a': 'piece', 'i': p});
+      }
+      return g;
+    }
+
     void own(LandGame g, int p, List<int> squares) {
       for (final s in squares) {
         g.owner[s] = p;
       }
     }
 
-    test('the board has six full colours, four stations and two companies', () {
+    test('the board has 22 cities in eight colours', () {
       expect(kSquares.length, kBoardSize);
-      for (var c = 0; c < 6; c++) {
-        expect(kSquares.where((q) => q.group == c).length, 3);
-      }
+      expect(
+          [for (var c = 0; c < 8; c++) kSquares.where((q) => q.group == c).length], [2, 3, 3, 3, 3, 3, 3, 2]);
       expect(kSquares.where((q) => q.kind == SquareKind.station).length, 4);
       expect(kSquares.where((q) => q.kind == SquareKind.utility).length, 2);
+      for (final (i, k) in [
+        (0, SquareKind.start),
+        (kJailSquare, SquareKind.jail),
+        (20, SquareKind.rest),
+        (30, SquareKind.toJail),
+      ]) {
+        expect(kSquares[i].kind, k);
+      }
+    });
+
+    test('everybody chooses a different piece, in any order', () {
+      final g = LandGame(3, random: Random(1));
+      g.apply(2, {'a': 'piece', 'i': 5});
+      expect(() => g.apply(0, {'a': 'piece', 'i': 5}), refused);
+      expect(() => g.apply(0, {'a': 'roll'}), refused);
+      g.apply(0, {'a': 'piece', 'i': 1});
+      g.apply(1, {'a': 'piece', 'i': 0});
+      expect((g.phase, g.waitingFor.single), ('roll', 0));
     });
 
     test('rent grows with the set, houses and stations', () {
       final g = start();
       own(g, 0, [1]);
       final single = g.rent(1);
-      own(g, 0, [2, 5]);
+      own(g, 0, [2]);
       expect(g.rent(1), single * 2);
       g.level[1] = 1;
       expect(g.rent(1), single * 5);
-      own(g, 1, [4, 12]);
-      expect(g.rent(4), 50);
-      g.pledged.add(4);
-      expect(g.rent(4), 0);
+      own(g, 1, [5, 15]);
+      expect(g.rent(5), 50);
+      g.pledged.add(5);
+      expect(g.rent(5), 0);
     });
 
     test('houses need the whole colour and go up evenly', () {
       final g = start();
-      own(g, 0, [1, 2]);
-      expect(() => g.apply(0, {'a': 'build', 's': 1}), refused);
-      own(g, 0, [5]);
-      g.apply(0, {'a': 'build', 's': 1});
-      expect(() => g.apply(0, {'a': 'build', 's': 1}), refused);
-      g.apply(0, {'a': 'build', 's': 2});
+      own(g, 0, [4, 6]);
+      expect(() => g.apply(0, {'a': 'build', 's': 4}), refused);
+      own(g, 0, [7]);
+      g.apply(0, {'a': 'build', 's': 4});
+      expect(() => g.apply(0, {'a': 'build', 's': 4}), refused);
+      g.apply(0, {'a': 'build', 's': 6});
       expect(g.cash[0], kStartMoney - 100);
-      expect(() => g.apply(0, {'a': 'pledge', 's': 5}), refused);
+      expect(() => g.apply(0, {'a': 'pledge', 's': 7}), refused);
     });
 
     test('an unwanted property goes to the highest bidder', () {
@@ -448,7 +472,7 @@ void main() {
         ..debts = [Debt(0, 1, 150)];
       expect(() => g.apply(0, {'a': 'roll'}), refused);
       g.apply(0, {'a': 'pledge', 's': 31});
-      expect((g.debts.length, g.cash[0], g.cash[1]), (0, 60, kStartMoney + 150));
+      expect((g.debts.length, g.cash[0], g.cash[1]), (0, 10, kStartMoney + 150));
       g.debts = [Debt(0, 1, 5000)];
       g.apply(0, {'a': 'quit'});
       expect((g.over, g.winner, g.owner[31]), (true, 1, 1));

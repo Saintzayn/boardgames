@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../engine/land.dart';
 import '../net/session.dart';
@@ -16,9 +17,25 @@ const List<Color> kGroupColors = [
   Color(0xFFE05A9C),
   Color(0xFFF08A24),
   Color(0xFFD8433B),
+  Color(0xFFE3B21C),
   Color(0xFF3FA34D),
+  Color(0xFF7A5133),
   Color(0xFF5B4BB7),
 ];
+
+/// Names of the pieces, in the order [drawPiece] knows them.
+String pieceName(int i) => switch (i) {
+      0 => tx('Çay', 'Tea'),
+      1 => tx('Simit', 'Simit'),
+      2 => tx('Nazarlık', 'Lucky eye'),
+      3 => tx('Martı', 'Seagull'),
+      4 => tx('Kaplumbağa', 'Tortoise'),
+      5 => tx('Roket', 'Rocket'),
+      6 => tx('Balon', 'Balloon'),
+      _ => tx('Lale', 'Tulip'),
+    };
+
+bool isPower(int sq) => kSquares[sq].en.startsWith('Power');
 
 String squareTitle(int sq) => tx(kSquares[sq].tr, kSquares[sq].en);
 String money(int n) => '${n < 0 ? '-' : ''}₺${n.abs()}';
@@ -40,7 +57,7 @@ String chanceText(int c) => switch (c) {
           'Repairs: pay ₺25 per house and ₺100 per hotel.'),
       13 => tx('En yakın gara git.', 'Go to the next station.'),
       14 => tx('Üç kare geri git.', 'Go back three squares.'),
-      _ => tx('Ay Kulesi’ne git.', 'Go to Moon Tower.'),
+      _ => tx('İstanbul’a git.', 'Go to Istanbul.'),
     };
 
 String landLog(GameSession s, Map<String, dynamic> e) {
@@ -116,12 +133,25 @@ class _LandViewState extends State<LandView> {
   List<int> _shown = [];
   Timer? _walk;
 
+  bool _sideways = false;
+
+  // The long board needs a long screen, so phones play this one sideways.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_sideways || MediaQuery.sizeOf(context).shortestSide >= 600) return;
+    _sideways = true;
+    SystemChrome.setPreferredOrientations(
+        [DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]);
+  }
+
   int get me => s.seat;
   bool get mine => me >= 0 && g.waitingFor.contains(me);
 
   @override
   void dispose() {
     _walk?.cancel();
+    if (_sideways) SystemChrome.setPreferredOrientations([]);
     super.dispose();
   }
 
@@ -133,7 +163,7 @@ class _LandViewState extends State<LandView> {
       final gap = (g.pos[p] - _shown[p] + kBoardSize) % kBoardSize;
       if (gap == 0) continue;
       // Being sent to jail or back is a jump, everything else a walk.
-      _shown[p] = g.jail[p] > 0 || gap > 28 ? g.pos[p] : (_shown[p] + 1) % kBoardSize;
+      _shown[p] = g.jail[p] > 0 || gap > 35 ? g.pos[p] : (_shown[p] + 1) % kBoardSize;
       busy = busy || _shown[p] != g.pos[p];
     }
     if (!busy) {
@@ -152,7 +182,7 @@ class _LandViewState extends State<LandView> {
     }
     return LayoutBuilder(
       builder: (context, b) {
-        final wide = b.maxWidth > b.maxHeight && b.maxWidth > 720;
+        final wide = b.maxWidth > b.maxHeight && b.maxWidth > 560;
         final low = b.maxHeight < 560;
         final panel = Column(
           mainAxisSize: MainAxisSize.min,
@@ -165,10 +195,10 @@ class _LandViewState extends State<LandView> {
             padding: const EdgeInsets.fromLTRB(12, 0, 16, 14),
             child: Row(
               children: [
-                Expanded(child: _board()),
-                const SizedBox(width: 14),
+                Expanded(child: _board(stretch: low)),
+                SizedBox(width: low ? 10 : 14),
                 SizedBox(
-                  width: min(380, b.maxWidth * .42),
+                  width: low ? min(300, b.maxWidth * .34) : min(380, b.maxWidth * .4),
                   child: low
                       ? ListView(children: [players, const SizedBox(height: 8), panel])
                       : Column(
@@ -263,6 +293,9 @@ class _LandViewState extends State<LandView> {
               children: [
                 Row(
                   children: [
+                    if (g.piece[p] >= 0)
+                      Padding(
+                          padding: const EdgeInsets.only(right: 5), child: PieceIcon(g.piece[p], size: 22)),
                     Expanded(
                       child: Text(
                         s.names[p],
@@ -290,41 +323,45 @@ class _LandViewState extends State<LandView> {
 
   // ---- The board ----
 
-  Widget _board() => LayoutBuilder(
+  /// Square on big screens; [stretch] lets it fill a phone lying on its side.
+  Widget _board({bool stretch = false}) => LayoutBuilder(
         builder: (context, b) {
-          final size = min(b.maxWidth, b.maxHeight);
-          final inner = LandPainter.inner(size);
+          final h = min(b.maxHeight, b.maxWidth);
+          final size = Size(stretch ? min(b.maxWidth, h * 1.75) : h, h);
           return Center(
-            child: SizedBox.square(
-              dimension: size,
-              child: Stack(
-                children: [
-                  GestureDetector(
-                    key: const ValueKey('land-board'),
-                    onTapUp: (d) {
-                      for (var i = 0; i < kBoardSize; i++) {
-                        if (LandPainter.cell(i, size).contains(d.localPosition)) {
-                          setState(() => _open = _open == i ? null : i);
-                          return;
+            child: SizedBox.fromSize(
+              size: size,
+              child: InteractiveViewer(
+                maxScale: 3,
+                child: Stack(
+                  children: [
+                    GestureDetector(
+                      key: const ValueKey('land-board'),
+                      onTapUp: (d) {
+                        for (var i = 0; i < kBoardSize; i++) {
+                          if (LandPainter.cell(i, size).contains(d.localPosition)) {
+                            setState(() => _open = _open == i ? null : i);
+                            return;
+                          }
                         }
-                      }
-                      setState(() => _open = null);
-                    },
-                    child: CustomPaint(
-                      size: Size.square(size),
-                      painter: LandPainter(g, List.of(_shown), _open, app.turkish),
-                    ),
-                  ),
-                  Positioned.fromRect(
-                    rect: inner.deflate(size * .015),
-                    child: Center(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: _open != null ? _Deed(g, s, _open!) : _centre(),
+                        setState(() => _open = null);
+                      },
+                      child: CustomPaint(
+                        size: size,
+                        painter: LandPainter(g, List.of(_shown), _open, app.turkish),
                       ),
                     ),
-                  ),
-                ],
+                    Positioned.fromRect(
+                      rect: LandPainter.inner(size).deflate(6),
+                      child: Center(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: _open != null ? _Deed(g, s, _open!) : _centre(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           );
@@ -354,6 +391,8 @@ class _LandViewState extends State<LandView> {
                 _InkDie(g.dice![1])
               ],
             )
+          else if (g.piece[g.turn] >= 0)
+            PieceIcon(g.piece[g.turn], size: 84)
           else
             Drawing('land-logo', drawLogo, width: 84),
           const SizedBox(height: 12),
@@ -397,6 +436,7 @@ class _LandViewState extends State<LandView> {
         ),
       ];
     }
+    if (g.phase == 'pick') return _picker();
     final who = s.names[g.waitingFor.first];
     if (g.offer != null) return [_offerBox(g.offer!)];
     if (!mine) {
@@ -506,6 +546,61 @@ class _LandViewState extends State<LandView> {
           _buttons([...manage, (tx('Turu bitir', 'End turn'), () => _send('end'), true)]),
         ];
     }
+  }
+
+  List<Widget> _picker() => [
+        _hint(
+          mine
+              ? tx('${s.shared ? '${s.names[me]}, p' : 'P'}iyonunu seç',
+                  '${s.shared ? '${s.names[me]}, c' : 'C'}hoose your piece')
+              : tx('Diğerleri piyon seçiyor', 'The others are choosing'),
+          soft: !mine,
+        ),
+        const SizedBox(height: 8),
+        for (var from = 0; from < kPieces; from += 4)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              spacing: 6,
+              children: [for (var i = from; i < from + 4; i++) Expanded(child: _pieceTile(i))],
+            ),
+          ),
+      ];
+
+  Widget _pieceTile(int i) {
+    final by = g.piece.indexOf(i);
+    return Semantics(
+      button: true,
+      label: pieceName(i),
+      child: Material(
+        color: by >= 0 ? kSeatColors[by] : kTile,
+        borderRadius: BorderRadius.circular(11),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          key: ValueKey('piece-$i'),
+          onTap: mine && by < 0 ? () => _send('piece', {'i': i}) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 3),
+            child: Column(
+              children: [
+                PieceIcon(i, size: 46),
+                const SizedBox(height: 3),
+                FittedBox(
+                  child: Text(
+                    by >= 0 ? s.names[by] : pieceName(i),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 13,
+                      color: by == 2 ? kInk : kPaper,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _hint(String text, {bool soft = false}) => Text(
@@ -642,6 +737,16 @@ class _LandViewState extends State<LandView> {
       );
 }
 
+class PieceIcon extends StatelessWidget {
+  const PieceIcon(this.piece, {super.key, required this.size});
+  final int piece;
+  final double size;
+  @override
+  Widget build(BuildContext context) =>
+      Drawing(('piece', piece, size), (c, s) => drawPiece(c, piece, s.center(Offset.zero), size),
+          width: size);
+}
+
 class _InkDie extends StatelessWidget {
   const _InkDie(this.value);
   final int value;
@@ -666,7 +771,7 @@ class _Strip extends StatelessWidget {
             height: 18,
             decoration: BoxDecoration(color: kGroupColors[q.group], borderRadius: BorderRadius.circular(4)),
           )
-        : Icon(q.kind == SquareKind.station ? Icons.train : (sq == 10 ? Icons.bolt : Icons.water_drop),
+        : Icon(q.kind == SquareKind.station ? Icons.train : (isPower(sq) ? Icons.bolt : Icons.water_drop),
             size: 18);
   }
 }
@@ -844,8 +949,8 @@ class _Deeds extends StatelessWidget {
               if (p == s.seat && own.isNotEmpty)
                 Text(
                   tx(
-                    'Ev kurmak için bir rengin üç sokağı da senin olmalı. Evler sırayla, eşit kurulur.',
-                    'You need all three streets of a colour to build, and houses go up evenly.',
+                    'Ev kurmak için bir rengin bütün şehirleri senin olmalı. Evler sırayla, eşit kurulur.',
+                    'You need every city of a colour to build, and houses go up evenly.',
                   ),
                   style: const TextStyle(color: kMuted, fontSize: 13),
                 ),
@@ -1032,7 +1137,7 @@ class _Log extends StatelessWidget {
       );
 }
 
-/// The 32 squares around the edge, clockwise from the bottom right corner.
+/// The 40 squares around the edge, clockwise from the bottom right corner.
 class LandPainter extends CustomPainter {
   LandPainter(this.g, this.shown, this.open, this.turkish);
   final LandGame g;
@@ -1040,30 +1145,33 @@ class LandPainter extends CustomPainter {
   final int? open;
   final bool turkish;
 
-  static const _corner = 1.5;
-  static double unit(double size) => size / (7 + 2 * _corner);
+  static const _corner = 1.55;
 
-  static Rect inner(double size) {
-    final c = unit(size) * _corner;
-    return Rect.fromLTRB(c, c, size - c, size - c);
+  /// Width of a square on the top and bottom, and height of one at the sides.
+  static Size unit(Size s) => Size(s.width / (9 + 2 * _corner), s.height / (9 + 2 * _corner));
+
+  static Rect inner(Size s) {
+    final u = unit(s) * _corner;
+    return Rect.fromLTRB(u.width, u.height, s.width - u.width, s.height - u.height);
   }
 
-  static Rect cell(int i, double size) {
-    final u = unit(size), c = u * _corner;
-    final side = i ~/ 8, k = i % 8;
+  static Rect cell(int i, Size s) {
+    final u = unit(s), c = u * _corner;
+    final side = i ~/ 10, k = i % 10;
     // Distance along the side, measured from the corner where it begins.
-    final from = k == 0 ? 0.0 : c + (k - 1) * u;
-    final len = k == 0 ? c : u;
+    double from(double corner, double one) => k == 0 ? 0 : corner + (k - 1) * one;
+    final w = k == 0 ? c.width : u.width, h = k == 0 ? c.height : u.height;
+    final x = from(c.width, u.width), y = from(c.height, u.height);
     return switch (side) {
-      0 => Rect.fromLTWH(size - from - len, size - c, len, c),
-      1 => Rect.fromLTWH(0, size - from - len, c, len),
-      2 => Rect.fromLTWH(from, 0, len, c),
-      _ => Rect.fromLTWH(size - c, from, c, len),
+      0 => Rect.fromLTWH(s.width - x - w, s.height - c.height, w, c.height),
+      1 => Rect.fromLTWH(0, s.height - y - h, c.width, h),
+      2 => Rect.fromLTWH(x, 0, w, c.height),
+      _ => Rect.fromLTWH(s.width - c.width, y, c.width, h),
     };
   }
 
   @override
-  void paint(Canvas c, Size s) => drawLandBoard(c, s.width, g, shown, open);
+  void paint(Canvas c, Size s) => drawLandBoard(c, s, g, shown, open);
 
   @override
   bool shouldRepaint(LandPainter old) => true;

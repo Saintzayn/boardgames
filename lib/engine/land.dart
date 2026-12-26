@@ -17,54 +17,65 @@ class Square {
   bool get ownable => kind == SquareKind.street || kind == SquareKind.station || kind == SquareKind.utility;
 }
 
-/// The board: 32 squares, clockwise from the start.
+/// The board: 40 squares, clockwise from the start.
 const List<Square> kSquares = [
   Square(SquareKind.start, 'Başlangıç', 'Start'),
-  Square(SquareKind.street, 'Çınar Sokak', 'Maple Street', 60, 0),
-  Square(SquareKind.street, 'Kiraz Sokak', 'Cherry Street', 60, 0),
+  Square(SquareKind.street, 'Kars', 'Kars', 60, 0),
+  Square(SquareKind.street, 'Van', 'Van', 60, 0),
   Square(SquareKind.chance, 'Şans', 'Chance'),
+  Square(SquareKind.street, 'Erzurum', 'Erzurum', 100, 1),
   Square(SquareKind.station, 'Kuzey Garı', 'North Station', 200),
-  Square(SquareKind.street, 'Ihlamur Sokak', 'Linden Street', 80, 0),
-  Square(SquareKind.street, 'Liman Caddesi', 'Harbour Road', 100, 1),
-  Square(SquareKind.street, 'Fener Caddesi', 'Lighthouse Road', 100, 1),
-  Square(SquareKind.jail, 'Hapishane', 'Jail'),
-  Square(SquareKind.street, 'Martı Caddesi', 'Seagull Road', 120, 1),
-  Square(SquareKind.utility, 'Elektrik İdaresi', 'Power Company', 150),
-  Square(SquareKind.street, 'Pazar Yolu', 'Market Lane', 140, 2),
-  Square(SquareKind.station, 'Doğu Garı', 'East Station', 200),
-  Square(SquareKind.street, 'Han Yolu', 'Inn Lane', 140, 2),
-  Square(SquareKind.street, 'Değirmen Yolu', 'Mill Lane', 160, 2),
-  Square(SquareKind.chance, 'Şans', 'Chance'),
-  Square(SquareKind.rest, 'Mola', 'Rest'),
-  Square(SquareKind.street, 'Kale Meydanı', 'Castle Square', 200, 3),
-  Square(SquareKind.street, 'Saat Meydanı', 'Clock Square', 200, 3),
-  Square(SquareKind.street, 'Çeşme Meydanı', 'Fountain Square', 220, 3),
-  Square(SquareKind.station, 'Güney Garı', 'South Station', 200),
-  Square(SquareKind.utility, 'Su İdaresi', 'Water Company', 150),
-  Square(SquareKind.street, 'Bağ Evleri', 'Vineyard Homes', 260, 4),
-  Square(SquareKind.street, 'Göl Evleri', 'Lakeside Homes', 260, 4),
-  Square(SquareKind.toJail, 'Hapse Git', 'Go to Jail'),
-  Square(SquareKind.street, 'Dağ Evleri', 'Mountain Homes', 280, 4),
-  Square(SquareKind.chance, 'Şans', 'Chance'),
-  Square(SquareKind.street, 'Yıldız Kulesi', 'Star Tower', 320, 5),
-  Square(SquareKind.station, 'Batı Garı', 'West Station', 200),
-  Square(SquareKind.street, 'Güneş Kulesi', 'Sun Tower', 350, 5),
+  Square(SquareKind.street, 'Sivas', 'Sivas', 100, 1),
+  Square(SquareKind.street, 'Malatya', 'Malatya', 120, 1),
   Square(SquareKind.tax, 'Vergi', 'Tax', 100),
-  Square(SquareKind.street, 'Ay Kulesi', 'Moon Tower', 400, 5),
+  Square(SquareKind.street, 'Ordu', 'Ordu', 140, 2),
+  Square(SquareKind.jail, 'Hapishane', 'Jail'),
+  Square(SquareKind.street, 'Samsun', 'Samsun', 140, 2),
+  Square(SquareKind.utility, 'Elektrik İdaresi', 'Power Company', 150),
+  Square(SquareKind.street, 'Trabzon', 'Trabzon', 160, 2),
+  Square(SquareKind.street, 'Kayseri', 'Kayseri', 180, 3),
+  Square(SquareKind.station, 'Doğu Garı', 'East Station', 200),
+  Square(SquareKind.chance, 'Şans', 'Chance'),
+  Square(SquareKind.street, 'Konya', 'Konya', 180, 3),
+  Square(SquareKind.street, 'Eskişehir', 'Eskişehir', 200, 3),
+  Square(SquareKind.street, 'Mersin', 'Mersin', 220, 4),
+  Square(SquareKind.rest, 'Mola', 'Rest'),
+  Square(SquareKind.street, 'Adana', 'Adana', 220, 4),
+  Square(SquareKind.street, 'Gaziantep', 'Gaziantep', 240, 4),
+  Square(SquareKind.chance, 'Şans', 'Chance'),
+  Square(SquareKind.street, 'Çanakkale', 'Çanakkale', 260, 5),
+  Square(SquareKind.station, 'Güney Garı', 'South Station', 200),
+  Square(SquareKind.street, 'Denizli', 'Denizli', 260, 5),
+  Square(SquareKind.utility, 'Su İdaresi', 'Water Company', 150),
+  Square(SquareKind.street, 'Muğla', 'Muğla', 280, 5),
+  Square(SquareKind.chance, 'Şans', 'Chance'),
+  Square(SquareKind.toJail, 'Hapse Git', 'Go to Jail'),
+  Square(SquareKind.street, 'Antalya', 'Antalya', 300, 6),
+  Square(SquareKind.street, 'Bursa', 'Bursa', 300, 6),
+  Square(SquareKind.chance, 'Şans', 'Chance'),
+  Square(SquareKind.street, 'İzmir', 'Izmir', 320, 6),
+  Square(SquareKind.station, 'Batı Garı', 'West Station', 200),
+  Square(SquareKind.street, 'Ankara', 'Ankara', 350, 7),
+  Square(SquareKind.chance, 'Şans', 'Chance'),
+  Square(SquareKind.tax, 'Vergi', 'Tax', 200),
+  Square(SquareKind.street, 'İstanbul', 'Istanbul', 400, 7),
 ];
 
-const int kBoardSize = 32;
-const int kJailSquare = 8;
+const int kBoardSize = 40;
+const int kJailSquare = 10;
+
+/// How many different pieces there are to choose from.
+const int kPieces = 8;
 const int kStartMoney = 1500;
 const int kSalary = 100;
 const int kBail = 50;
 
 /// After this many rounds the richest player wins, so that a game always fits
 /// into an evening.
-const int kLastRound = 40;
+const int kLastRound = 60;
 
 /// Price of one house, by street group.
-const List<int> kHouseCost = [50, 50, 100, 100, 150, 200];
+const List<int> kHouseCost = [50, 50, 100, 100, 150, 150, 200, 200];
 
 /// Rent multipliers for 0 to 4 houses and a hotel.
 const List<int> _growth = [1, 5, 14, 30, 40, 50];
@@ -79,6 +90,7 @@ class LandGame extends Game {
     jail = List.filled(playerCount, 0);
     keys = List.filled(playerCount, 0);
     out = List.filled(playerCount, false);
+    piece = List.filled(playerCount, -1);
   }
 
   LandGame.fromJson(Json j)
@@ -91,6 +103,7 @@ class LandGame extends Game {
     jail = ints('jail');
     keys = ints('keys');
     out = List<bool>.from(j['out'] as List);
+    piece = ints('piece');
     owner = map('owner');
     level = map('level');
     pledged = ints('pledged').toSet();
@@ -122,6 +135,9 @@ class LandGame extends Game {
   /// Get-out-of-jail cards.
   late List<int> keys;
   late List<bool> out;
+
+  /// The piece each player moves, or -1 before choosing.
+  late List<int> piece;
   Map<int, int> owner = {};
 
   /// Houses on a street; 5 is a hotel.
@@ -130,8 +146,9 @@ class LandGame extends Game {
 
   int turn = 0;
 
-  /// roll, buy, auction, end, over. Debts and offers come before any of them.
-  String phase = 'roll';
+  /// pick, roll, buy, auction, end, over. Debts and offers come before any of
+  /// them.
+  String phase = 'pick';
   List<int>? dice;
   bool again = false;
   int _doubles = 0;
@@ -156,6 +173,12 @@ class LandGame extends Game {
   @override
   List<int> get waitingFor {
     if (over) return const [];
+    if (phase == 'pick') {
+      return [
+        for (var p = 0; p < playerCount; p++)
+          if (piece[p] < 0) p,
+      ];
+    }
     if (debts.isNotEmpty) return [debts.first.from];
     if (offer != null) return [offer!.to];
     if (phase == 'auction') return [auction!.turn];
@@ -236,7 +259,9 @@ class LandGame extends Game {
 
   /// Whether p may build, sell, pledge and so on right now.
   bool canManage(int p) =>
-      !over && (debts.isNotEmpty ? debts.first.from == p : offer == null && p == turn && phase != 'auction');
+      !over &&
+      phase != 'pick' &&
+      (debts.isNotEmpty ? debts.first.from == p : offer == null && p == turn && phase != 'auction');
 
   // ---- Changing the state ----
 
@@ -275,6 +300,14 @@ class LandGame extends Game {
     final a = move['a'];
     final free = debts.isEmpty && offer == null;
     switch (a) {
+      case 'piece':
+        _need(phase == 'pick');
+        final i = _int(move['i'], 0, kPieces - 1);
+        if (piece.contains(i)) {
+          throw const GameError('Bu piyonu başkası aldı.', 'Somebody already has that piece.');
+        }
+        piece[player] = i;
+        if (!piece.contains(-1)) phase = 'roll';
       case 'roll':
         _need(free && phase == 'roll');
         _roll(player, _rng.nextInt(6) + 1, _rng.nextInt(6) + 1);
@@ -351,6 +384,7 @@ class LandGame extends Game {
         _need(free && phase == 'end');
         _nextTurn();
       case 'quit':
+        _need(phase != 'pick');
         _leave(player, debts.isNotEmpty ? debts.first.to : null);
       default:
         _illegal();
@@ -667,6 +701,7 @@ class LandGame extends Game {
       'jail': jail,
       'keys': keys,
       'out': out,
+      'piece': piece,
       'owner': strings(owner),
       'level': strings(level),
       'pledged': pledged.toList(),

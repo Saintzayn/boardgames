@@ -779,10 +779,10 @@ List<_Lesson> _land() => [
       _Lesson(
         tx('Amaç', 'Goal'),
         tx(
-          'Mülk al, kira topla, rakiplerini iflas ettir. $kLastRound. turun sonunda hâlâ birden fazla kişi varsa en zengin olan kazanır.',
-          'Buy property, collect rent, and bankrupt the others. If more than one player is left after round $kLastRound, the richest wins.',
+          'Başta piyonunu seç. Mülk al, kira topla, rakiplerini iflas ettir. $kLastRound. turun sonunda hâlâ birden fazla kişi varsa en zengin olan kazanır.',
+          'Choose a piece first. Buy property, collect rent, and bankrupt the others. If more than one player is left after round $kLastRound, the richest wins.',
         ),
-        _streets('goal', const [(1, null, 0), (17, 1, 2), (31, 0, 5)]),
+        _streets('goal', const [(1, null, 0), (14, 1, 2), (39, 0, 5)]),
       ),
       _Lesson(
         tx('Sıran gelince', 'Your turn'),
@@ -804,7 +804,7 @@ List<_Lesson> _land() => [
         Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            _iconRow(Icons.home, tx('Sokaklar: 6 renk, her renkte 3', 'Streets: 6 colours of 3')),
+            _iconRow(Icons.home, tx('Şehirler: 8 renk, her renkte 2 ya da 3', 'Cities: 8 colours of 2 or 3')),
             _iconRow(Icons.train,
                 tx('Garlar: ne kadar çoksa kira o kadar yüksek', 'Stations: the more, the higher the rent')),
             _iconRow(Icons.bolt, tx('İdareler: kira zara göre', 'Companies: rent depends on the dice')),
@@ -814,10 +814,10 @@ List<_Lesson> _land() => [
       _Lesson(
         tx('Ev ve otel', 'Houses and hotels'),
         tx(
-          'Bir rengin üç sokağı da seninse ev kurabilirsin. Evler eşit dağılır: ikinci evi kurmadan önce hepsinde bir ev olmalı. Dört evden sonra otel gelir.',
-          'Own all three streets of a colour and you can build. Houses go up evenly: every street needs one before any gets a second. After four houses comes a hotel.',
+          'Bir rengin bütün şehirleri seninse ev kurabilirsin. Evler eşit dağılır: ikinci evi kurmadan önce hepsinde bir ev olmalı. Dört evden sonra otel gelir.',
+          'Own every city of a colour and you can build. Houses go up evenly: every city needs one before any gets a second. After four houses comes a hotel.',
         ),
-        _streets('build', const [(17, 0, 2), (18, 0, 2), (19, 0, 1)]),
+        _streets('build', const [(14, 0, 2), (17, 0, 2), (18, 0, 1)]),
       ),
       _Lesson(
         tx('Paran yetmezse', 'Short of money'),

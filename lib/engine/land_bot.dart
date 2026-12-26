@@ -11,8 +11,9 @@ class LandBot {
   final int level;
   final Random rng;
 
-  /// Money kept back for rents; careless bots keep less.
-  int get _cushion => const [0, 150, 90][level] + (g.round > 8 ? const [0, 80, 60][level] : 0);
+  /// Money kept back. Simulations show that building boldly wins this game,
+  /// so careful bots are the weaker ones.
+  int get _cushion => const [320, 110, 20][level];
 
   /// What a property is worth to player [p].
   double _value(int sq, int p) {
@@ -40,14 +41,21 @@ class LandBot {
   }
 
   Json move() {
+    if (g.phase == 'pick') {
+      final free = [
+        for (var i = 0; i < kPieces; i++)
+          if (!g.piece.contains(i)) i,
+      ];
+      return {'a': 'piece', 'i': free[rng.nextInt(free.length)]};
+    }
     if (g.debts.isNotEmpty) return _raise(g.debts.first.amount);
     final offer = g.offer;
     if (offer != null) return {'a': 'answer', 'ok': _likes(offer)};
     if (g.phase == 'auction') return _bid();
     if (g.phase == 'buy') {
       final sq = g.pos[me], price = kSquares[sq].price;
-      if (level == 0 && rng.nextInt(100) < 45) return {'a': 'skip'};
-      final keep = _value(sq, me) > price * 1.4 ? 0 : _cushion ~/ 2;
+      if (level == 0 && rng.nextInt(100) < 65) return {'a': 'skip'};
+      final keep = _value(sq, me) > price * 1.4 ? 0 : const [120, 40, 0][level];
       return {'a': g.cash[me] - price >= keep ? 'buy' : 'skip'};
     }
     if (g.phase == 'roll' && g.jail[me] > 0) {
@@ -90,8 +98,7 @@ class LandBot {
 
   Json _bid() {
     final a = g.auction!;
-    final limit =
-        min(_value(a.square, me) * const [.55, .95, 1.1][level], (g.cash[me] - _cushion ~/ 2) * 1.0);
+    final limit = min(_value(a.square, me) * const [.3, .95, 1.1][level], (g.cash[me] - _cushion ~/ 2) * 1.0);
     final step = a.bid < 100 ? 10 : 20;
     if (a.leader == me || a.bid + step > limit) return {'a': 'fold'};
     return {'a': 'bid', 'n': a.bid + step};
@@ -131,7 +138,7 @@ class LandBot {
     if (_completes(g, o.from, o.get) && !_completes(g, me, o.give)) {
       x -= o.get.fold(0, (a, s) => a + kSquares[s].price) * const [.1, .7, 1.2][level];
     }
-    return x > const [-20, 15, 30][level];
+    return x > const [-60, 15, 30][level];
   }
 
   /// Tries to complete a set, by a swap if possible and with money otherwise.
@@ -150,7 +157,9 @@ class LandBot {
         for (final x in g.owned(me))
           if (g.canTrade(me, x) &&
               kSquares[x].group != kSquares[s].group &&
-              LandGame.groupOf(x).any((y) => g.owner[y] == o))
+              LandGame.groupOf(x).any((y) => g.owner[y] == o) &&
+              // Never hand the other side a full set.
+              !LandGame.groupOf(x).every((y) => y == x || g.owner[y] == o))
             x,
       ]..sort((a, b) => _value(b, o).compareTo(_value(a, o)));
       final spare = g.cash[me] - _cushion;
@@ -168,7 +177,7 @@ class LandBot {
           };
         }
       }
-      final price = (kSquares[want].price * 1.9).round();
+      final price = (kSquares[want].price * 1.6).round();
       if (spare >= price) {
         return {
           'a': 'offer',
