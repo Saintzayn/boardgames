@@ -3,7 +3,9 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../engine/catan.dart';
+import '../engine/land.dart';
 import 'app_state.dart';
+import 'land_view.dart' show LandPainter, kGroupColors, squareTitle;
 import 'theme.dart';
 
 /// Everything here is drawn by code: there are no image assets.
@@ -467,6 +469,182 @@ void drawBackdrop(Canvas c, Size s) {
   c.restore();
 }
 
+void drawIcon(Canvas c, IconData icon, Offset o, double size, Color col) {
+  final t = TextPainter(
+    text: TextSpan(
+      text: String.fromCharCode(icon.codePoint),
+      style: TextStyle(
+          fontFamily: icon.fontFamily, package: icon.fontPackage, fontSize: size, color: col, height: 1),
+    ),
+    textDirection: TextDirection.ltr,
+  )..layout();
+  t.paint(c, o - Offset(t.width / 2, t.height / 2));
+}
+
+/// A little house for the street band, or a hotel.
+void drawBuilding(Canvas c, Offset o, double s, {bool hotel = false}) {
+  final w = hotel ? s * .95 : s * .5;
+  final p = Path()
+    ..moveTo(o.dx - w, o.dy + s * .5)
+    ..lineTo(o.dx - w, o.dy - s * .1)
+    ..lineTo(o.dx - (hotel ? w * .55 : 0), o.dy - s * .6)
+    ..lineTo(o.dx + (hotel ? w * .55 : 0), o.dy - s * .6)
+    ..lineTo(o.dx + w, o.dy - s * .1)
+    ..lineTo(o.dx + w, o.dy + s * .5)
+    ..close();
+  c.drawPath(p, _stroke(kInk, s * .2));
+  c.drawPath(p, _fill(hotel ? kSun : const Color(0xFFFFFFFF)));
+}
+
+void drawLandBoard(Canvas c, double size, LandGame g, List<int> shown, int? open) {
+  final u = LandPainter.unit(size);
+  final rr = RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, size, size), Radius.circular(u * .22));
+  c.save();
+  c.clipRRect(rr);
+  c.drawRect(Offset.zero & Size.square(size), _fill(const Color(0xFFDDEBDD)));
+  final names = u >= 46;
+  final line = _stroke(const Color(0xFF2F4A50), max(1, u * .025));
+  for (var i = 0; i < kBoardSize; i++) {
+    final q = kSquares[i];
+    final r = LandPainter.cell(i, size);
+    final corner = i % 8 == 0;
+    c.drawRect(r, _fill(corner ? const Color(0xFFCFE0D3) : kPaper));
+    // Draw every square as if it were on the bottom side, then turn it.
+    c.save();
+    c.translate(r.center.dx, r.center.dy);
+    c.rotate((i ~/ 8) * pi / 2);
+    final w = corner ? u * 1.5 : u, h = u * 1.5;
+    final o = g.owner[i];
+    final pledged = g.pledged.contains(i);
+    if (q.kind == SquareKind.street) {
+      c.drawRect(Rect.fromLTWH(-w / 2, -h / 2, w, h * .24), _fill(kGroupColors[q.group]));
+      final l = g.level[i] ?? 0;
+      if (l == 5) {
+        drawBuilding(c, Offset(0, -h * .38), u * .24, hotel: true);
+      } else {
+        for (var k = 0; k < l; k++) {
+          drawBuilding(c, Offset((k - (l - 1) / 2) * u * .23, -h * .38), u * .2);
+        }
+      }
+    }
+    if (o != null) {
+      c.drawRect(Rect.fromLTWH(-w / 2, h * .37, w, h * .13), _fill(kSeatColors[o]));
+      if (o == 2) c.drawLine(Offset(-w / 2, h * .37), Offset(w / 2, h * .37), line);
+    }
+    // Pictures and words stay upright.
+    c.rotate(-(i ~/ 8) * pi / 2);
+    final side = i ~/ 8;
+    Offset turn(double along) => switch (side) {
+          0 => Offset(0, along),
+          1 => Offset(-along, 0),
+          2 => Offset(0, -along),
+          _ => Offset(along, 0),
+        };
+    final icon = switch (q.kind) {
+      SquareKind.start => Icons.flag,
+      SquareKind.station => Icons.train,
+      SquareKind.utility => i == 10 ? Icons.bolt : Icons.water_drop,
+      SquareKind.chance => Icons.question_mark,
+      SquareKind.tax => Icons.receipt_long,
+      SquareKind.jail => Icons.lock,
+      SquareKind.rest => Icons.park,
+      SquareKind.toJail => Icons.local_police,
+      SquareKind.street => null,
+    };
+    final flat = side.isEven;
+    if (names) {
+      final box = flat || corner ? w - u * .1 : h * (q.kind == SquareKind.street ? .6 : .8);
+      final at = turn(q.kind == SquareKind.street ? h * .06 : 0);
+      if (icon != null)
+        drawIcon(c, icon, at - Offset(0, u * (corner ? .22 : .2)), u * (corner ? .55 : .38), kInk);
+      _wrapped(c, squareTitle(i), at + Offset(0, icon == null ? 0 : u * (corner ? .3 : .22)),
+          u * (corner ? .2 : .165), box);
+    } else if (icon != null) {
+      drawIcon(c, icon, Offset.zero, u * (corner ? .8 : .62), kInk);
+    } else {
+      drawText(c, '${q.price}', turn(h * .06), u * .33, kInk);
+    }
+    if (pledged) {
+      c.drawRect(
+        Rect.fromCenter(center: Offset.zero, width: r.width, height: r.height),
+        _fill(const Color(0xB3FFFFFF)),
+      );
+      drawIcon(c, Icons.block, Offset.zero, u * .6, const Color(0xFFC42B1F));
+    }
+    c.restore();
+    c.drawRect(r, line);
+  }
+  if (open != null) c.drawRect(LandPainter.cell(open, size).deflate(u * .03), _stroke(kSun, u * .1));
+  c.restore();
+  c.drawRRect(rr, _stroke(const Color(0xFF2F4A50), max(1.5, u * .05)));
+  for (var i = 0; i < kBoardSize; i++) {
+    final here = [
+      for (var p = 0; p < shown.length; p++)
+        if (!g.out[p] && shown[p] == i) p,
+    ];
+    if (here.isEmpty) continue;
+    final r = LandPainter.cell(i, size);
+    final d = here.length > 1 ? u * .24 : 0.0;
+    for (final (k, p) in here.indexed) {
+      final o = r.center +
+          (here.length == 1
+              ? Offset.zero
+              : Offset(cos(k * 2 * pi / here.length), sin(k * 2 * pi / here.length)) * d);
+      drawToken(c, o, u * (here.length > 2 ? .22 : .28), kSeatColors[p], g.turn == p && !g.over);
+    }
+  }
+}
+
+/// One street as a card, used by the lessons.
+void drawStreetCard(Canvas c, Rect r, int sq, int? owner, int level) {
+  final q = kSquares[sq];
+  final rr = RRect.fromRectAndRadius(r, Radius.circular(r.width * .08));
+  c.save();
+  c.clipRRect(rr);
+  c.drawRect(r, _fill(kPaper));
+  c.drawRect(Rect.fromLTWH(r.left, r.top, r.width, r.height * .25), _fill(kGroupColors[q.group]));
+  if (owner != null) {
+    c.drawRect(
+        Rect.fromLTWH(r.left, r.bottom - r.height * .12, r.width, r.height * .12), _fill(kSeatColors[owner]));
+  }
+  c.restore();
+  if (level == 5) {
+    drawBuilding(c, Offset(r.center.dx, r.top + r.height * .13), r.width * .22, hotel: true);
+  } else {
+    for (var k = 0; k < level; k++) {
+      drawBuilding(c, Offset(r.center.dx + (k - (level - 1) / 2) * r.width * .24, r.top + r.height * .13),
+          r.width * .18);
+    }
+  }
+  _wrapped(c, squareTitle(sq), r.center - Offset(0, r.height * .03), r.width * .17, r.width * .9);
+  drawText(c, '₺${q.price}', Offset(r.center.dx, r.bottom - r.height * .22), r.width * .16, kInk);
+}
+
+void drawToken(Canvas c, Offset o, double r, Color col, bool active) {
+  c.drawCircle(o + Offset(0, r * .2), r * 1.1, _fill(const Color(0x55000000)));
+  c.drawCircle(o, r * 1.18, _fill(active ? kSun : const Color(0xFFFFFFFF)));
+  c.drawCircle(o, r, _fill(kInk));
+  c.drawCircle(o, r * .88, _fill(col));
+  c.drawCircle(o - Offset(r * .25, r * .3), r * .22, _fill(const Color(0x88FFFFFF)));
+}
+
+void _wrapped(Canvas c, String s, Offset o, double size, double width) {
+  final t = TextPainter(
+    text: TextSpan(
+      text: s,
+      style: TextStyle(
+          fontFamily: 'Figtree', fontWeight: FontWeight.w600, fontSize: size, color: kInk, height: 1.08),
+    ),
+    textAlign: TextAlign.center,
+    textDirection: TextDirection.ltr,
+    maxLines: 3,
+  )..layout(maxWidth: width);
+  // Long single words shrink instead of breaking.
+  final longest = t.minIntrinsicWidth;
+  if (longest > width && size > 6) return _wrapped(c, s, o, size * width / longest * .98, width);
+  t.paint(c, o - Offset(t.width / 2, t.height / 2));
+}
+
 /// Lid art for the home screen.
 void drawLid(Canvas c, Size s, String game) {
   c.save();
@@ -482,7 +660,7 @@ void drawLid(Canvas c, Size s, String game) {
           }
         }
       }
-      final z = min(s.height * .86, 230.0);
+      final z = min(min(s.height * .86, 230.0), s.width * .62);
       drawChessPiece(c, -5, Offset(s.width - z * .98, s.height * .5), z * .86);
       drawChessPiece(c, 2, Offset(s.width - z * .42, s.height * .56), z);
     case 'checkers':
@@ -505,9 +683,29 @@ void drawLid(Canvas c, Size s, String game) {
       ]) {
         drawStone(c, Offset(s.width - (x + .5) * q, (y + .5) * q), r, w, k);
       }
+    case 'land':
+      c.drawRect(Offset.zero & s, _fill(const Color(0xFF7FB58A)));
+      final w = min(max(s.height / 3.1, 52.0), s.width * .36);
+      c.save();
+      c.translate(s.width - w * 1.62, s.height * .52);
+      c.rotate(-.2);
+      for (var k = -5; k < 3; k++) {
+        final r = Rect.fromLTWH(k * w - w / 2, -w * .72, w, w * 1.44);
+        c.drawRect(r, _fill(kPaper));
+        c.drawRect(Rect.fromLTWH(r.left, r.top, w, w * .36), _fill(kGroupColors[(k + 6) % 6]));
+        c.drawRect(r, _stroke(kInk, w * .035));
+        if (k == 0) drawBuilding(c, Offset(0, -w * .54), w * .24, hotel: true);
+        if (k == -1) {
+          drawBuilding(c, Offset(-w * 1.16, -w * .54), w * .2);
+          drawBuilding(c, Offset(-w * .84, -w * .54), w * .2);
+        }
+      }
+      drawToken(c, Offset(0, w * .18), w * .27, kSeatColors[0], true);
+      drawToken(c, Offset(-w * 1.02, w * .2), w * .27, kSeatColors[1], false);
+      c.restore();
     case 'words':
       c.drawRect(Offset.zero & s, _fill(const Color(0xFF5B4B8A)));
-      final h = max(s.height / 3.4, 46.0), w = h * 1.55, gap = h * .14;
+      final h = min(max(s.height / 3.4, 46.0), s.width * .31), w = h * 1.55, gap = h * .14;
       final cards = app.turkish
           ? const [
               ('deniz', 1),

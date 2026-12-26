@@ -7,6 +7,7 @@ import 'package:boardgames/engine/checkers.dart';
 import 'package:boardgames/engine/chess.dart';
 import 'package:boardgames/engine/game.dart';
 import 'package:boardgames/engine/hidden_words.dart';
+import 'package:boardgames/engine/land.dart';
 import 'package:boardgames/engine/word_list.dart';
 import 'package:boardgames/engine/sound_cues.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -271,6 +272,13 @@ void main() {
       }
     });
 
+    test('finish property games without anybody going below zero', () {
+      for (var n = 2; n <= 6; n++) {
+        final g = playOut('land', [for (var i = 0; i < n; i++) i % 3], n) as LandGame;
+        expect(g.cash.every((c) => c >= 0), true);
+      }
+    });
+
     test('medium beats easy at chess and checkers', () {
       for (final id in ['chess', 'checkers']) {
         expect(playOut(id, [0, 1], 1).winner, 1);
@@ -355,6 +363,95 @@ void main() {
       g.apply(1, {'a': 'guess', 'i': find(g, 0)});
       g.apply(1, {'a': 'pass'});
       expect((g.over, g.winnerTeam, g.winner), (true, 1, null));
+    });
+  });
+
+  group('property game', () {
+    LandGame start([int n = 3]) => LandGame(n, random: Random(1));
+    void own(LandGame g, int p, List<int> squares) {
+      for (final s in squares) {
+        g.owner[s] = p;
+      }
+    }
+
+    test('the board has six full colours, four stations and two companies', () {
+      expect(kSquares.length, kBoardSize);
+      for (var c = 0; c < 6; c++) {
+        expect(kSquares.where((q) => q.group == c).length, 3);
+      }
+      expect(kSquares.where((q) => q.kind == SquareKind.station).length, 4);
+      expect(kSquares.where((q) => q.kind == SquareKind.utility).length, 2);
+    });
+
+    test('rent grows with the set, houses and stations', () {
+      final g = start();
+      own(g, 0, [1]);
+      final single = g.rent(1);
+      own(g, 0, [2, 5]);
+      expect(g.rent(1), single * 2);
+      g.level[1] = 1;
+      expect(g.rent(1), single * 5);
+      own(g, 1, [4, 12]);
+      expect(g.rent(4), 50);
+      g.pledged.add(4);
+      expect(g.rent(4), 0);
+    });
+
+    test('houses need the whole colour and go up evenly', () {
+      final g = start();
+      own(g, 0, [1, 2]);
+      expect(() => g.apply(0, {'a': 'build', 's': 1}), refused);
+      own(g, 0, [5]);
+      g.apply(0, {'a': 'build', 's': 1});
+      expect(() => g.apply(0, {'a': 'build', 's': 1}), refused);
+      g.apply(0, {'a': 'build', 's': 2});
+      expect(g.cash[0], kStartMoney - 100);
+      expect(() => g.apply(0, {'a': 'pledge', 's': 5}), refused);
+    });
+
+    test('an unwanted property goes to the highest bidder', () {
+      final g = start()
+        ..phase = 'buy'
+        ..dice = [1, 0];
+      g.pos[0] = 1;
+      g.apply(0, {'a': 'skip'});
+      expect(g.waitingFor, [0]);
+      g.apply(0, {'a': 'bid', 'n': 10});
+      g.apply(1, {'a': 'bid', 'n': 30});
+      expect(() => g.apply(2, {'a': 'bid', 'n': 35}), refused);
+      g.apply(2, {'a': 'fold'});
+      g.apply(0, {'a': 'fold'});
+      expect((g.owner[1], g.cash[1], g.phase), (1, kStartMoney - 30, 'end'));
+    });
+
+    test('trades swap property and money', () {
+      final g = start();
+      own(g, 0, [1]);
+      own(g, 1, [6]);
+      g.apply(0, {
+        'a': 'offer',
+        'to': 1,
+        'give': [1],
+        'get': [6],
+        'cash': 40
+      });
+      expect(g.waitingFor, [1]);
+      g.apply(1, {'a': 'answer', 'ok': true});
+      expect((g.owner[1], g.owner[6], g.cash[0], g.cash[1]), (1, 0, kStartMoney - 40, kStartMoney + 40));
+    });
+
+    test('debts are paid when money comes in, or end in bankruptcy', () {
+      final g = start(2);
+      own(g, 0, [31]);
+      g
+        ..cash[0] = 10
+        ..debts = [Debt(0, 1, 150)];
+      expect(() => g.apply(0, {'a': 'roll'}), refused);
+      g.apply(0, {'a': 'pledge', 's': 31});
+      expect((g.debts.length, g.cash[0], g.cash[1]), (0, 60, kStartMoney + 150));
+      g.debts = [Debt(0, 1, 5000)];
+      g.apply(0, {'a': 'quit'});
+      expect((g.over, g.winner, g.owner[31]), (true, 1, 1));
     });
   });
 

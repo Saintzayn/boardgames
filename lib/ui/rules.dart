@@ -6,10 +6,12 @@ import '../engine/catan.dart';
 import '../engine/checkers.dart';
 import '../engine/chess.dart';
 import '../engine/game.dart';
+import '../engine/land.dart';
 import 'app_state.dart';
 import 'art.dart';
 import 'colony_view.dart';
 import 'duel_view.dart';
+import 'land_view.dart';
 import 'theme.dart';
 import 'widgets.dart';
 import 'words_view.dart';
@@ -42,6 +44,7 @@ List<_Lesson> _lessonsFor(String id) => switch (id) {
       'chess' => _chess(),
       'checkers' => _checkers(),
       'words' => _words(),
+      'land' => _land(),
       _ => _colony(),
     };
 
@@ -733,6 +736,116 @@ List<_Lesson> _words() => [
           children: [
             _wordRow([(tx('köprü', 'bridge'), 0), (tx('roket', 'rocket'), 0), (tx('ay', 'moon'), null)]),
             _wordRow([(tx('deniz', 'sea'), 1), (tx('şapka', 'hat'), null), (tx('sis', 'fog'), null)]),
+          ],
+        ),
+      ),
+    ];
+
+// ---- Property game ----
+
+Widget _streets(String id, List<(int, int?, int)> cards) => Drawing(
+      ('streets', id, app.turkish),
+      (c, s) {
+        const w = 84.0, h = 112.0, gap = 10.0;
+        final x0 = s.width / 2 - (cards.length * w + (cards.length - 1) * gap) / 2;
+        for (final (i, (sq, owner, level)) in cards.indexed) {
+          drawStreetCard(c, Rect.fromLTWH(x0 + i * (w + gap), 0, w, h), sq, owner, level);
+        }
+      },
+      width: 320,
+      height: 116,
+    );
+
+Widget _iconRow(IconData i, String text) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 46,
+            height: 42,
+            decoration: BoxDecoration(color: kPaper, borderRadius: BorderRadius.circular(8)),
+            child: Icon(i, color: kInk),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child:
+                Text(text, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16, height: 1.25)),
+          ),
+        ],
+      ),
+    );
+
+List<_Lesson> _land() => [
+      _Lesson(
+        tx('Amaç', 'Goal'),
+        tx(
+          'Mülk al, kira topla, rakiplerini iflas ettir. $kLastRound. turun sonunda hâlâ birden fazla kişi varsa en zengin olan kazanır.',
+          'Buy property, collect rent, and bankrupt the others. If more than one player is left after round $kLastRound, the richest wins.',
+        ),
+        _streets('goal', const [(1, null, 0), (17, 1, 2), (31, 0, 5)]),
+      ),
+      _Lesson(
+        tx('Sıran gelince', 'Your turn'),
+        tx(
+          'Zar at ve ilerle. Çift atarsan bir daha oynarsın, üst üste üç çift ise hapse götürür. Başlangıçtan her geçişte ${money(kSalary)} alırsın.',
+          'Roll and move. Doubles give you another go, but three in a row send you to jail. You get ${money(kSalary)} each time you pass the start.',
+        ),
+        const Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [Die(4, size: 66), SizedBox(width: 16), Die(4, size: 66, red: true)],
+        ),
+      ),
+      _Lesson(
+        tx('Satın almak', 'Buying'),
+        tx(
+          'Sahipsiz bir yere gelirsen satın alabilirsin. Almazsan açık artırmaya çıkar, en çok veren alır. Başkasının yerine gelirsen kira ödersin.',
+          'Land on something nobody owns and you may buy it. If you do not, it is auctioned to the highest bidder. On somebody else’s property you pay rent.',
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _iconRow(Icons.home, tx('Sokaklar: 6 renk, her renkte 3', 'Streets: 6 colours of 3')),
+            _iconRow(Icons.train,
+                tx('Garlar: ne kadar çoksa kira o kadar yüksek', 'Stations: the more, the higher the rent')),
+            _iconRow(Icons.bolt, tx('İdareler: kira zara göre', 'Companies: rent depends on the dice')),
+          ],
+        ),
+      ),
+      _Lesson(
+        tx('Ev ve otel', 'Houses and hotels'),
+        tx(
+          'Bir rengin üç sokağı da seninse ev kurabilirsin. Evler eşit dağılır: ikinci evi kurmadan önce hepsinde bir ev olmalı. Dört evden sonra otel gelir.',
+          'Own all three streets of a colour and you can build. Houses go up evenly: every street needs one before any gets a second. After four houses comes a hotel.',
+        ),
+        _streets('build', const [(17, 0, 2), (18, 0, 2), (19, 0, 1)]),
+      ),
+      _Lesson(
+        tx('Paran yetmezse', 'Short of money'),
+        tx(
+          'Ev satabilir ya da mülkünü ipotek edip yarı fiyatını alabilirsin. İpotekli yer kira getirmez. Hiçbir şey yetmezse iflas edersin.',
+          'You can sell houses, or mortgage a property for half its price. Mortgaged property earns no rent. If nothing is enough, you are bankrupt.',
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _iconRow(Icons.sell, tx('Ev sat: yarı fiyatına', 'Sell a house: half its price')),
+            _iconRow(Icons.block, tx('İpotek et: yerin yarı fiyatı', 'Mortgage: half the property’s price')),
+            _iconRow(Icons.swap_horiz, tx('Takas et: diğer oyuncularla', 'Trade: with the other players')),
+          ],
+        ),
+      ),
+      _Lesson(
+        tx('Hapis', 'Jail'),
+        tx(
+          'Çıkmak için ${money(kBail)} öde, çıkış kartını kullan ya da çift at. Üçüncü denemede de çift gelmezse ödeyip çıkarsın.',
+          'To get out, pay ${money(kBail)}, use a card, or roll doubles. If the third try fails too, you pay and leave.',
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _iconRow(Icons.local_police, tx('Hapse Git karesine gelirsen', 'Landing on Go to Jail')),
+            _iconRow(Icons.question_mark, tx('Hapis kartı çekersen', 'Drawing the jail card')),
+            _iconRow(Icons.casino, tx('Üst üste üç çift atarsan', 'Rolling three doubles in a row')),
           ],
         ),
       ),

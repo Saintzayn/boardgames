@@ -7,7 +7,7 @@ const List<String> kSounds = [
   'move', 'capture', 'check', 'promote', //
   'slide', 'hop', 'crown',
   'dice', 'road', 'house', 'city', 'card', 'trade', 'robber',
-  'right', 'wrong',
+  'right', 'wrong', 'cash',
   'turn', 'win', 'lose',
 ];
 
@@ -19,6 +19,7 @@ List<String> soundsBetween(String game, Json before, Json after, int? seat) {
     'chess' => _chess(before, after),
     'checkers' => _checkers(before, after),
     'words' => _words(before, after, seat),
+    'land' => _land(before, after, seat),
     _ => _colony(before, after, seat),
   };
   if (game != 'words' && before['over'] != true && after['over'] == true) {
@@ -99,5 +100,46 @@ List<String> _words(Json a, Json b, int? seat) {
   } else if (b['clue'] == null && a['turn'] != b['turn'] && b['turn'] == mine) {
     out.add('turn');
   }
+  return out;
+}
+
+List<String> _land(Json a, Json b, int? seat) {
+  final out = <String>[];
+  void add(String s) {
+    if (!out.contains(s) && out.length < 3) out.add(s);
+  }
+
+  // Everything logged since the last state.
+  final old = a['log'] as List, log = b['log'] as List;
+  final mark = old.isEmpty ? null : jsonEncode(old.last);
+  final keep = old.isEmpty ? 0 : log.lastIndexWhere((e) => jsonEncode(e) == mark) + 1;
+  for (final e in log.skip(keep)) {
+    switch ((e as Map)['k']) {
+      case 'roll':
+        add('dice');
+      case 'buy' || 'won' || 'trade':
+        add('trade');
+      case 'build':
+        add(e['l'] == 5 ? 'city' : 'house');
+      case 'card':
+        add('card');
+      case 'jail':
+        add('robber');
+      case 'pay' || 'salary' || 'pledge' || 'sell':
+        add('cash');
+      case 'out':
+        add('wrong');
+    }
+  }
+  bool mine(Json j) {
+    if (j['over'] == true) return false;
+    final debts = j['debts'] as List, offer = j['offer'] as Map?, auction = j['auction'] as Map?;
+    if (debts.isNotEmpty) return (debts.first as Map)['from'] == seat;
+    if (offer != null) return offer['to'] == seat;
+    if (auction != null) return auction['turn'] == seat;
+    return j['turn'] == seat;
+  }
+
+  if (seat != null && seat >= 0 && !mine(a) && mine(b)) add('turn');
   return out;
 }

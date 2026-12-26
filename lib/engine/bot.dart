@@ -4,6 +4,8 @@ import 'catan.dart';
 import 'checkers.dart';
 import 'chess.dart';
 import 'game.dart';
+import 'land.dart';
+import 'land_bot.dart';
 
 /// Difficulty levels: 0 easy, 1 medium, 2 hard.
 const int kBotLevels = 3;
@@ -18,6 +20,7 @@ Json botMove(String game, Json view, int seat, int level, Duration budget, [Rand
   return switch (game) {
     'chess' => _ChessBot(view, level, budget, rng).move(seat),
     'checkers' => _CheckersBot(view, level, budget, rng).move(seat),
+    'land' => LandBot(LandGame.fromJson(view), seat, level, rng).move(),
     _ => _ColonyBot(CatanGame.fromJson(view), seat, level, rng).move(),
   };
 }
@@ -29,7 +32,7 @@ const int _mate = 100000;
 /// Alpha-beta search shared by chess and checkers.
 abstract class _DuelBot<M> {
   _DuelBot(Json view, this.level, this.budget, this.rng)
-    : seen = (view['seen'] as Map? ?? const {}).cast<String, int>();
+      : seen = (view['seen'] as Map? ?? const {}).cast<String, int>();
 
   final int level;
   final Duration budget;
@@ -409,8 +412,8 @@ class _ColonyBot {
   }
 
   static List<int> _missing(List<int> cost, List<int> hand) => [
-    for (var i = 0; i < 5; i++) max(0, cost[i] - hand[i]),
-  ];
+        for (var i = 0; i < 5; i++) max(0, cost[i] - hand[i]),
+      ];
 
   int? _road(List<double> income) {
     if (g.piecesLeft(me, 'road') == 0) return null;

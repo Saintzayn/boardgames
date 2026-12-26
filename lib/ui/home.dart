@@ -31,7 +31,7 @@ class HomeScreen extends StatelessWidget {
       );
 
   Widget _content(BuildContext context, BoxConstraints box) {
-    final wide = box.maxWidth >= 820;
+    final wide = box.maxWidth >= 980;
     final gap = wide ? 18.0 : 12.0;
     final lids = [for (final id in gameCatalog.keys) _Lid(id, tall: wide)];
     final tiles = [
@@ -50,7 +50,7 @@ class HomeScreen extends StatelessWidget {
     ];
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1180),
+        constraints: BoxConstraints(maxWidth: wide ? 1280 : 640),
         child: ListView(
           padding: EdgeInsets.fromLTRB(wide ? 40 : 18, wide ? 30 : 12, wide ? 40 : 18, 24),
           children: [
@@ -86,7 +86,7 @@ class HomeScreen extends StatelessWidget {
                 ),
               )
             else
-              for (final l in lids) ...[SizedBox(height: 140, child: l), SizedBox(height: gap)],
+              for (final l in lids) ...[SizedBox(height: 122, child: l), SizedBox(height: gap)],
             if (wide) SizedBox(height: gap),
             if (wide)
               Row(

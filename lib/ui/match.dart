@@ -8,6 +8,7 @@ import '../net/session.dart';
 import 'app_state.dart';
 import 'colony_view.dart';
 import 'duel_view.dart';
+import 'land_view.dart';
 import 'rules.dart';
 import 'sounds.dart';
 import 'theme.dart';
@@ -172,6 +173,7 @@ class _MatchScreenState extends State<MatchScreen> {
                           : switch (s.gameId) {
                               'colony' => ColonyView(s),
                               'words' => WordsView(s),
+                              'land' => LandView(s),
                               _ => DuelView(s),
                             },
                     ),
@@ -355,7 +357,7 @@ class _Lobby extends StatelessWidget {
     );
   }
 
-  static bool _light(int i, GameInfo info) => info.id == 'colony' ? i == 2 : i == 0;
+  static bool _light(int i, GameInfo info) => info.maxPlayers == 6 ? i == 2 : i == 0;
 
   static String _role(int i, int players) =>
       i < (players < 4 ? 1 : 2) ? tx('ipucu verir', 'gives clues') : tx('tahmin eder', 'guesses');
@@ -378,7 +380,7 @@ class _Lobby extends StatelessWidget {
                     ? kLine
                     : info.id == 'words'
                         ? kOwnerColors[s.members.length < 4 ? 0 : i % 2]
-                        : info.id == 'colony'
+                        : info.maxPlayers == 6
                             ? kSeatColors[i]
                             : (i == 0 ? kPaper : const Color(0xFF26262C)),
               ),

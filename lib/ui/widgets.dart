@@ -71,7 +71,8 @@ class ChoiceBar<T> extends StatelessWidget {
           final entries = options.entries.toList();
           // Long names get two lines rather than tiny letters.
           final long = entries.any((e) => e.value.length > 9);
-          final perRow = long && entries.length > 3 && b.maxWidth < 460 ? 2 : entries.length;
+          final perRow =
+              long && entries.length > 3 && b.maxWidth < 620 ? (b.maxWidth < 330 ? 2 : 3) : entries.length;
           return Container(
             padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(color: kTableDeep, borderRadius: BorderRadius.circular(13)),
@@ -139,16 +140,32 @@ Map<int, String> get levelOptions => {for (var i = 0; i < 3; i++) i: levelName(i
 /// [art] puts that game's picture on top.
 Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder, {String? art}) {
   final wide = MediaQuery.sizeOf(context).width >= 700;
-  Widget body(BuildContext c) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget body(BuildContext c) => Stack(
         children: [
-          if (art != null)
-            Drawing(('banner', art, app.turkish), (cv, s) => drawLid(cv, s, art), height: wide ? 150 : 104),
-          Flexible(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(20, 20, 20, 20 + (wide ? 0 : MediaQuery.viewInsetsOf(c).bottom)),
-              child: builder(c),
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (art != null)
+                Drawing(('banner', art, app.turkish), (cv, s) => drawLid(cv, s, art),
+                    height: wide ? 150 : 104),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding:
+                      EdgeInsets.fromLTRB(20, 20, 20, 20 + (wide ? 0 : MediaQuery.viewInsetsOf(c).bottom)),
+                  child: builder(c),
+                ),
+              ),
+            ],
+          ),
+          Positioned(
+            top: 10,
+            right: 10,
+            child: IconButton(
+              tooltip: tx('Kapat', 'Close'),
+              style: IconButton.styleFrom(backgroundColor: kTableDeep, foregroundColor: kPaper),
+              onPressed: () => Navigator.of(c).pop(),
+              icon: const Icon(Icons.close, size: 21),
             ),
           ),
         ],
@@ -168,6 +185,8 @@ Future<T?> showPanel<T>(BuildContext context, WidgetBuilder builder, {String? ar
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
+    // Leaves a strip of the game visible, which also closes the sheet.
+    constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .92),
     clipBehavior: Clip.antiAlias,
     builder: (c) => SafeArea(top: false, child: body(c)),
   );

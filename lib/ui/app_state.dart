@@ -66,6 +66,7 @@ String gameName(String id) => switch (id) {
       'chess' => tx('Satranç', 'Chess'),
       'checkers' => tx('Dama', 'Checkers'),
       'words' => tx('Gizli Kelimeler', 'Hidden Words'),
+      'land' => tx('Emlak Kralı', 'Land Baron'),
       _ => tx('Koloni', 'Colony'),
     };
 
@@ -73,5 +74,6 @@ IconData gameIcon(String id) => switch (id) {
       'chess' => Icons.castle,
       'checkers' => Icons.album,
       'words' => Icons.key,
+      'land' => Icons.apartment,
       _ => Icons.hexagon,
     };
