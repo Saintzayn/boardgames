@@ -25,14 +25,14 @@ const List<Color> kGroupColors = [
 
 /// Names of the pieces, in the order [drawPiece] knows them.
 String pieceName(int i) => switch (i) {
-      0 => tx('Çay', 'Tea'),
-      1 => tx('Simit', 'Simit'),
-      2 => tx('Nazarlık', 'Lucky eye'),
-      3 => tx('Martı', 'Seagull'),
-      4 => tx('Kaplumbağa', 'Tortoise'),
-      5 => tx('Roket', 'Rocket'),
-      6 => tx('Balon', 'Balloon'),
-      _ => tx('Lale', 'Tulip'),
+      0 => tx('Tilki', 'Fox'),
+      1 => tx('Fil', 'Elephant'),
+      2 => tx('Tavşan', 'Rabbit'),
+      3 => tx('Baykuş', 'Owl'),
+      4 => tx('Çaydanlık', 'Teapot'),
+      5 => tx('Taç', 'Crown'),
+      6 => tx('Uçak', 'Plane'),
+      _ => tx('Lokomotif', 'Engine'),
     };
 
 bool isPower(int sq) => kSquares[sq].en.startsWith('Power');
@@ -57,7 +57,7 @@ String chanceText(int c) => switch (c) {
           'Repairs: pay ₺25 per house and ₺100 per hotel.'),
       13 => tx('En yakın gara git.', 'Go to the next station.'),
       14 => tx('Üç kare geri git.', 'Go back three squares.'),
-      _ => tx('İstanbul’a git.', 'Go to Istanbul.'),
+      _ => tx('New York’a git.', 'Go to New York.'),
     };
 
 String landLog(GameSession s, Map<String, dynamic> e) {

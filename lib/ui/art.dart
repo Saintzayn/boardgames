@@ -639,193 +639,210 @@ void drawToken(Canvas c, Offset o, double r, Color col, int piece, bool active) 
   drawPiece(c, piece, o - Offset(0, r * .12), r * 1.75);
 }
 
-/// The pieces of the property game, about [s] tall.
+/// The pieces of the property game, cast in metal, about [s] tall.
 void drawPiece(Canvas c, int piece, Offset o, double s) {
   c.save();
   c.translate(o.dx, o.dy);
   c.scale(s / 100);
   final edge = _stroke(kInk, 5);
-  void shape(Path p, Color col) {
-    c.drawPath(p, edge);
-    c.drawPath(p, _fill(col));
+  final metal = Paint()
+    ..shader = const LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [Color(0xFFFFFFFF), Color(0xFFD3DADF), Color(0xFF8D99A3), Color(0xFFC3CCD2)],
+      stops: [0, .35, .75, 1],
+    ).createShader(const Rect.fromLTRB(-45, -48, 45, 48));
+  final dark = _fill(const Color(0xFF5E6A74));
+  final crease = _stroke(const Color(0xFF5E6A74), 3.5);
+  final shine = _stroke(const Color(0xE6FFFFFF), 4);
+
+  // Outlines first, so that the parts of one piece melt into each other.
+  void cast(List<Path> parts) {
+    for (final p in parts) {
+      c.drawPath(p, edge..strokeWidth = 9);
+    }
+    for (final p in parts) {
+      c.drawPath(p, metal);
+    }
   }
 
   Path oval(double x, double y, double w, double h) =>
       Path()..addOval(Rect.fromCenter(center: Offset(x, y), width: w, height: h));
+  Path box(double l, double t, double r, double b, [double round = 4]) =>
+      Path()..addRRect(RRect.fromRectAndRadius(Rect.fromLTRB(l, t, r, b), Radius.circular(round)));
+  Path poly(List<Offset> p) => Path()..addPolygon(p, true);
+  void eye(double x, double y, [double r = 3.6]) => c.drawCircle(Offset(x, y), r, _fill(kInk));
+
   switch (piece) {
-    case 0: // a glass of tea
-      shape(oval(0, 38, 76, 16), const Color(0xFFFFFFFF));
-      shape(oval(0, 36, 46, 7), const Color(0xFFD8433B));
-      Path glass(double top) => Path()
-        ..moveTo(-25, top)
-        ..cubicTo(-24, -12, -15, -8, -15, 4)
-        ..cubicTo(-15, 14, -23, 20, -19, 34)
-        ..lineTo(19, 34)
-        ..cubicTo(23, 20, 15, 14, 15, 4)
-        ..cubicTo(15, -8, 24, -12, 25, top)
-        ..close();
-      shape(glass(-44), const Color(0xFFF3FAFA));
-      c.save();
-      c.clipPath(glass(-44));
-      c.drawRect(const Rect.fromLTRB(-40, -30, 40, 40), _fill(const Color(0xFFB8401C)));
-      c.drawRect(const Rect.fromLTRB(-40, -30, 40, -25), _fill(const Color(0xFFE06A35)));
-      c.restore();
-      c.drawLine(const Offset(-11, -18), const Offset(-8, 0), _stroke(const Color(0x99FFFFFF), 5));
-    case 1: // simit
-      c.drawCircle(Offset.zero, 29, _stroke(kInk, 33));
-      c.drawCircle(Offset.zero, 29, _stroke(const Color(0xFFC9782E), 26));
-      c.drawCircle(Offset.zero, 29, _stroke(const Color(0xFFDE9545), 13));
-      for (var k = 0; k < 14; k++) {
-        final a = k * 2 * pi / 14, r = 23.0 + (k % 3) * 6;
-        c.drawCircle(Offset(cos(a) * r, sin(a) * r), 2.8, _fill(const Color(0xFFFFF0CC)));
-      }
-    case 2: // lucky eye
-      shape(oval(0, 0, 86, 86), const Color(0xFF1F4FB8));
-      c.drawCircle(Offset.zero, 29, _fill(const Color(0xFFFFFFFF)));
-      c.drawCircle(Offset.zero, 19, _fill(const Color(0xFF63C1EA)));
-      c.drawCircle(Offset.zero, 10, _fill(kInk));
-      c.drawCircle(const Offset(-24, -25), 5, _fill(const Color(0xAAFFFFFF)));
-    case 3: // seagull
-      final legs = _stroke(const Color(0xFFF08A24), 5);
-      c.drawLine(const Offset(-4, 24), const Offset(-4, 43), legs);
-      c.drawLine(const Offset(9, 24), const Offset(9, 43), legs);
-      shape(
+    case 0: // fox, sitting
+      cast([
         Path()
-          ..moveTo(26, -10)
-          ..cubicTo(34, 16, 12, 32, -8, 30)
-          ..cubicTo(-24, 28, -34, 16, -47, 12)
-          ..cubicTo(-30, 2, -8, 4, 2, -14)
+          ..moveTo(8, 40)
+          ..cubicTo(48, 46, 50, 8, 30, -6)
+          ..cubicTo(34, 12, 24, 20, 8, 24)
           ..close(),
-        const Color(0xFFFFFFFF),
-      );
-      shape(oval(15, -20, 33, 31), const Color(0xFFFFFFFF));
-      shape(
         Path()
-          ..moveTo(29, -24)
-          ..lineTo(48, -15)
-          ..lineTo(29, -12)
+          ..moveTo(-24, 42)
+          ..cubicTo(-24, 14, -18, 0, -6, -6)
+          ..cubicTo(14, 0, 22, 20, 18, 42)
           ..close(),
-        const Color(0xFFF6B93B),
-      );
+        poly(const [
+          Offset(-32, -46),
+          Offset(-15, -34),
+          Offset(-1, -34),
+          Offset(16, -46),
+          Offset(17, -20),
+          Offset(-8, 6),
+          Offset(-33, -20)
+        ]),
+      ]);
       c.drawPath(
+        poly(const [
+          Offset(-32, -18),
+          Offset(-15, -15),
+          Offset(-8, -2),
+          Offset(-1, -15),
+          Offset(16, -18),
+          Offset(-8, 6)
+        ]),
+        _fill(const Color(0xFFFFFFFF)),
+      );
+      eye(-17, -21);
+      eye(1, -21);
+      eye(-8, 3, 4);
+      c.drawLine(const Offset(-8, 24), const Offset(-8, 40), crease);
+    case 1: // elephant
+      cast([
+        box(-34, 14, -18, 42),
+        box(6, 14, 22, 42),
+        oval(-8, 4, 66, 50),
+        oval(24, -12, 40, 40),
         Path()
-          ..moveTo(10, 4)
-          ..cubicTo(4, 22, -18, 20, -38, 11)
-          ..cubicTo(-20, 8, -8, 2, 10, 4)
+          ..moveTo(28, -6)
+          ..cubicTo(40, 4, 34, 24, 36, 34)
+          ..quadraticBezierTo(42, 38, 46, 31)
+          ..lineTo(48, 37)
+          ..cubicTo(42, 48, 28, 44, 27, 32)
+          ..cubicTo(26, 20, 24, 8, 20, 2)
           ..close(),
-        _fill(const Color(0xFF8790A2)),
-      );
-      c.drawCircle(const Offset(19, -23), 3.6, _fill(kInk));
-    case 4: // tortoise
-      for (final x in const [-22.0, 16.0]) {
-        shape(oval(x, 27, 18, 20), const Color(0xFF94C254));
-      }
-      shape(oval(39, 8, 27, 24), const Color(0xFF94C254));
-      final shell = Path()
-        ..moveTo(-42, 21)
-        ..cubicTo(-42, -42, 32, -42, 32, 21)
-        ..close();
-      shape(shell, const Color(0xFF3C7D50));
-      c.save();
-      c.clipPath(shell);
-      final mark = _stroke(const Color(0xFF9CCB6B), 5);
-      c.drawPath(hexPath(const Offset(-5, -7), 15), mark);
-      for (final (a, b) in const [
-        (Offset(-5, -22), Offset(-5, -40)),
-        (Offset(8, 1), Offset(30, 14)),
-        (Offset(-18, 1), Offset(-42, 14)),
-        (Offset(-5, 8), Offset(-5, 24)),
-      ]) {
-        c.drawLine(a, b, mark);
-      }
-      c.restore();
-      c.drawCircle(const Offset(43, 5), 3.4, _fill(kInk));
-    case 5: // rocket
-      c.save();
-      c.rotate(.5);
-      shape(
+      ]);
+      c.drawPath(oval(9, -10, 26, 34), dark);
+      c.drawPath(oval(8, -11, 21, 29), metal);
+      eye(31, -15);
+      c.drawArc(const Rect.fromLTRB(-36, -18, 6, 24), 3.6, 1.2, false, shine);
+    case 2: // rabbit
+      cast([
+        oval(-30, 26, 18, 18),
+        oval(-6, 22, 50, 42),
+        oval(14, -4, 34, 32),
         Path()
-          ..moveTo(-9, 26)
-          ..lineTo(0, 50)
-          ..lineTo(9, 26)
+          ..addOval(const Rect.fromLTRB(-1, -50, 11, -10))
+          ..addOval(const Rect.fromLTRB(14, -50, 26, -10)),
+        oval(8, 40, 34, 11),
+      ]);
+      c.drawLine(const Offset(5, -41), const Offset(5, -20), crease);
+      c.drawLine(const Offset(20, -41), const Offset(20, -20), crease);
+      eye(19, -7);
+      eye(30, 0, 2.8);
+      c.drawArc(const Rect.fromLTRB(-24, 12, 6, 42), 2.9, 2.4, false, crease);
+    case 3: // owl
+      cast([
+        Path()
+          ..moveTo(-27, -46)
+          ..quadraticBezierTo(0, -30, 27, -46)
+          ..cubicTo(35, -8, 34, 36, 0, 42)
+          ..cubicTo(-34, 36, -35, -8, -27, -46)
           ..close(),
-        const Color(0xFFF6B93B),
-      );
-      for (final x in const [-1.0, 1.0]) {
-        shape(
-          Path()
-            ..moveTo(15 * x, 4)
-            ..lineTo(31 * x, 30)
-            ..lineTo(11 * x, 26)
-            ..close(),
-          const Color(0xFFD8433B),
-        );
+      ]);
+      c.drawPath(oval(0, 22, 32, 34), dark);
+      c.drawPath(oval(0, 22, 27, 29), metal);
+      for (final y in const [14.0, 23.0]) {
+        c.drawArc(Rect.fromLTRB(-9, y, 0, y + 7), 0, pi, false, crease);
+        c.drawArc(Rect.fromLTRB(0, y, 9, y + 7), 0, pi, false, crease);
       }
-      final body = Path()
-        ..moveTo(0, -50)
-        ..cubicTo(23, -28, 20, 6, 13, 28)
-        ..lineTo(-13, 28)
-        ..cubicTo(-20, 6, -23, -28, 0, -50)
-        ..close();
-      shape(body, const Color(0xFFFFFFFF));
-      c.save();
-      c.clipPath(body);
-      c.drawRect(const Rect.fromLTRB(-30, -52, 30, -27), _fill(const Color(0xFFD8433B)));
-      c.restore();
-      c.drawCircle(const Offset(0, -9), 9, _fill(kInk));
-      c.drawCircle(const Offset(0, -9), 6.5, _fill(const Color(0xFF63C1EA)));
-      c.restore();
-    case 6: // hot-air balloon
-      c.drawLine(const Offset(-15, 14), const Offset(-8, 34), _stroke(kInk, 3.5));
-      c.drawLine(const Offset(15, 14), const Offset(8, 34), _stroke(kInk, 3.5));
-      final bag = Path()
-        ..moveTo(-15, 20)
-        ..cubicTo(-56, -14, -32, -50, 0, -50)
-        ..cubicTo(32, -50, 56, -14, 15, 20)
-        ..close();
-      shape(bag, const Color(0xFFE05A9C));
-      c.save();
-      c.clipPath(bag);
-      c.drawOval(const Rect.fromLTRB(-24, -52, 24, 40), _fill(const Color(0xFFFFF3D6)));
-      c.drawOval(const Rect.fromLTRB(-9, -52, 9, 40), _fill(const Color(0xFFE05A9C)));
-      c.restore();
-      shape(
-        Path()
-          ..addRRect(RRect.fromRectAndRadius(const Rect.fromLTRB(-11, 32, 11, 47), const Radius.circular(4))),
-        const Color(0xFFA8703A),
-      );
-    default: // tulip
-      c.drawLine(const Offset(0, 0), const Offset(0, 46), _stroke(kInk, 12));
-      c.drawLine(const Offset(0, 0), const Offset(0, 46), _stroke(const Color(0xFF3FA34D), 6.5));
-      for (final x in const [-1.0, 1.0]) {
-        shape(
-          Path()
-            ..moveTo(0, 42)
-            ..quadraticBezierTo(30 * x, 34, 30 * x, 6)
-            ..quadraticBezierTo(8 * x, 16, 0, 42)
-            ..close(),
-          const Color(0xFF3FA34D),
-        );
+      for (final x in const [-13.0, 13.0]) {
+        c.drawCircle(Offset(x, -17), 13, _fill(kInk));
+        c.drawCircle(Offset(x, -17), 10, _fill(const Color(0xFFFFFFFF)));
+        eye(x, -17, 5.5);
       }
-      shape(
+      c.drawPath(poly(const [Offset(-6, -10), Offset(6, -10), Offset(0, 1)]), _fill(kInk));
+    case 4: // teapot
+      c.drawArc(const Rect.fromLTRB(16, -16, 48, 22), -1.7, 3.6, false, _stroke(kInk, 14));
+      c.drawArc(const Rect.fromLTRB(16, -16, 48, 22), -1.7, 3.6, false, _stroke(const Color(0xFFA9B4BC), 6));
+      cast([
         Path()
-          ..moveTo(0, 8)
-          ..cubicTo(-32, 8, -28, -24, -25, -45)
-          ..lineTo(-11, -30)
-          ..lineTo(0, -49)
-          ..lineTo(11, -30)
-          ..lineTo(25, -45)
-          ..cubicTo(28, -24, 32, 8, 0, 8)
+          ..moveTo(-20, 22)
+          ..cubicTo(-38, 14, -32, -6, -47, -14)
+          ..lineTo(-36, -20)
+          ..cubicTo(-24, -12, -24, -2, -14, 0)
           ..close(),
-        const Color(0xFFD8433B),
-      );
-      c.drawPath(
+        oval(0, 10, 58, 50),
+        box(-17, 32, 17, 41),
+        oval(0, -16, 38, 13),
+        oval(0, -28, 13, 13),
+      ]);
+      c.drawArc(const Rect.fromLTRB(-20, -14, 20, -6), 0, pi, false, crease);
+      c.drawArc(const Rect.fromLTRB(-20, -6, 16, 30), 2.8, 1, false, shine);
+    case 5: // crown
+      cast([
         Path()
-          ..moveTo(-11, -28)
-          ..quadraticBezierTo(-13, -8, 0, 2)
-          ..quadraticBezierTo(13, -8, 11, -28),
-        _stroke(const Color(0xFFF2857F), 4),
-      );
+          ..moveTo(-34, 26)
+          ..lineTo(-42, -20)
+          ..lineTo(-20, 0)
+          ..lineTo(0, -34)
+          ..lineTo(20, 0)
+          ..lineTo(42, -20)
+          ..lineTo(34, 26)
+          ..close(),
+        box(-36, 24, 36, 40),
+        oval(-42, -22, 13, 13),
+        oval(0, -38, 14, 14),
+        oval(42, -22, 13, 13),
+      ]);
+      c.drawLine(const Offset(-33, 24), const Offset(33, 24), crease);
+      for (final x in const [-20.0, 0.0, 20.0]) {
+        c.drawCircle(Offset(x, 32), 4, dark);
+      }
+      c.drawPath(poly(const [Offset(0, -10), Offset(8, 2), Offset(0, 14), Offset(-8, 2)]), dark);
+    case 6: // plane, seen from above
+      c.rotate(.6);
+      cast([
+        poly(const [Offset(-6, -14), Offset(-46, 12), Offset(-46, 21), Offset(-6, 11)]),
+        poly(const [Offset(6, -14), Offset(46, 12), Offset(46, 21), Offset(6, 11)]),
+        poly(const [
+          Offset(0, 24),
+          Offset(-19, 38),
+          Offset(-19, 45),
+          Offset(0, 40),
+          Offset(19, 45),
+          Offset(19, 38)
+        ]),
+        Path()
+          ..moveTo(0, -50)
+          ..cubicTo(11, -40, 10, -10, 5, 42)
+          ..lineTo(-5, 42)
+          ..cubicTo(-10, -10, -11, -40, 0, -50)
+          ..close(),
+      ]);
+      c.drawPath(oval(0, -34, 9, 8), _fill(kInk));
+      c.drawLine(const Offset(0, -20), const Offset(0, 26), crease);
+    default: // steam engine
+      cast([
+        box(12, -32, 40, 24),
+        box(6, -42, 46, -31),
+        box(-36, -10, 18, 20, 11),
+        poly(const [Offset(-32, -10), Offset(-35, -38), Offset(-13, -38), Offset(-16, -10)]),
+        oval(0, -11, 15, 15),
+        poly(const [Offset(-34, 14), Offset(-48, 38), Offset(-30, 38)]),
+        box(-34, 16, 42, 28),
+      ]);
+      c.drawPath(box(19, -24, 33, -7, 3), _fill(kInk));
+      c.drawLine(const Offset(-26, -2), const Offset(8, -2), shine);
+      for (final (x, r) in const [(-21.0, 9.0), (1.0, 9.0), (27.0, 13.0)]) {
+        c.drawCircle(Offset(x, 43 - r), r + 2, _fill(kInk));
+        c.drawCircle(Offset(x, 43 - r), r - 1.5, metal);
+        c.drawCircle(Offset(x, 43 - r), 3, _fill(kInk));
+      }
   }
   c.restore();
 }

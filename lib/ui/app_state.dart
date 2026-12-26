@@ -66,7 +66,7 @@ String gameName(String id) => switch (id) {
       'chess' => tx('Satranç', 'Chess'),
       'checkers' => tx('Dama', 'Checkers'),
       'words' => tx('Gizli Kelimeler', 'Hidden Words'),
-      'land' => tx('Emlak Kralı', 'Land Baron'),
+      'land' => tx('Metropol', 'Metropolis'),
       _ => tx('Koloni', 'Colony'),
     };
 
