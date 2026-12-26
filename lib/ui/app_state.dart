@@ -32,11 +32,17 @@ class AppState extends ChangeNotifier {
   }
 
   /// The online server as a WebSocket address, or '' when none is set.
-  String get serverUrl {
-    final s = (server.trim().isEmpty ? kDefaultServer : server.trim()).replaceFirst(RegExp('^http'), 'ws');
-    if (s.isEmpty || s.startsWith('ws')) return s;
-    return RegExp(r'^[\d.]+(:\d+)?$|^localhost').hasMatch(s) ? 'ws://$s' : 'wss://$s';
-  }
+  String get serverUrl => serverAddress(server);
+}
+
+/// Turns what was typed in Settings into an address. Anything that cannot be
+/// an address is ignored, so a typo there never blocks internet rooms.
+String serverAddress(String typed, [String fallback = kDefaultServer]) {
+  var s = typed.trim().toLowerCase().replaceFirst(RegExp(r'^(https?|wss?)://'), '');
+  s = s.replaceFirst(RegExp(r'/.*$'), '');
+  final valid = RegExp(r'^(localhost|([a-z0-9-]+\.)+[a-z0-9-]+)(:\d+)?$').hasMatch(s);
+  if (!valid) return fallback.isEmpty ? '' : 'wss://$fallback';
+  return RegExp(r'^[\d.]+(:\d+)?$|^localhost').hasMatch(s) ? 'ws://$s' : 'wss://$s';
 }
 
 final AppState app = AppState();
